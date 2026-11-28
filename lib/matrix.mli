@@ -43,7 +43,6 @@ val stale_twins :
     their own log. *)
 
 val matrix_rules :
-  ?failing_in_log:(Ci.failure_key * string) list ->
   ?unknown:Ci.job list ->
   ?unsure:Ci.job list ->
   ?run:(Ci.job -> run) ->
@@ -56,16 +55,17 @@ val matrix_rules :
     pass/fail pattern of the jobs only ([match_]: the [--match] regular
     expression the jobs were selected with). [earlier]: the suggestions from the
     logs (their [key] is the failure they come from): next to a change from a
-    log, the pattern adds only a workaround. [failing_in_log]: the package whose
-    step failed in the log of each failure. [unknown]: the failed jobs left out
-    of [jobs] (failures of the CI, whose outcome is not known): a platform
-    pattern holds only if each of them is on the failing platforms or on a
-    platform with a real pass. [unsure]: failed jobs of [jobs] whose log was not
-    read, on a builder and distribution where the CI's image failed other jobs:
-    unknown as well, unless a main-builder pass makes them builder-specific.
-    [run]: when and on what a job ran (read from its log, once per builder and
-    distribution: see {!per_builder}); without it, the pattern trusts any
-    passing main-builder job (see {!twin_confidence}). *)
+    log, the pattern adds only a workaround (the result about a job: the one
+    that lists it among those of its key, which a key split by OS has several
+    of). [unknown]: the failed jobs left out of [jobs] (failures of the CI,
+    whose outcome is not known): a platform pattern holds only if each of them
+    is on the failing platforms or on a platform with a real pass. [unsure]:
+    failed jobs of [jobs] whose log was not read, on a builder and distribution
+    where the CI's image failed other jobs: unknown as well, unless a
+    main-builder pass makes them builder-specific. [run]: when and on what a job
+    ran (read from its log, once per builder and distribution: see
+    {!per_builder}); without it, the pattern trusts any passing main-builder job
+    (see {!twin_confidence}). *)
 
 val error_line_re : Rx.t
 (** A compiler's or a build's error line ("error:", "error[E0308]:", "Error:",

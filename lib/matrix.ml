@@ -363,8 +363,8 @@ let os_words = function
    the platform, nothing to fix (accepting the failure there is the
    alternative); an error in the code, upstream (medium confidence); not
    known, nothing to fix with medium confidence. *)
-let experimental_only ~fin ~earlier ~from_log ~group_unknown ~pkg ~kind ~revdep
-    ~target js out =
+let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
+    ~revdep ~target ~earlier js out =
   let failed j = List.mem j.category failing_cats in
   let blocking =
     keys_of
@@ -372,11 +372,10 @@ let experimental_only ~fin ~earlier ~from_log ~group_unknown ~pkg ~kind ~revdep
          (fun j -> (not j.experimental) && failed j)
          (js @ group_unknown))
   in
-  (* a key whose log gave a change, or a result kept beside the patterns:
+  (* a job whose log gave a change, or a result kept beside the patterns:
      that entry stays (marked experimental) *)
-  let covered k =
-    List.mem k from_log
-    || List.exists (fun r -> r.Suggestion.keep && r.key = Some k) earlier
+  let covered j =
+    from_log j || List.exists (fun r -> r.Suggestion.keep) (results_of j)
   in
   (* the failing dependency: the log's package first (the CI's reason for a
      dependency failure names the first of the failed packages) *)
@@ -395,8 +394,7 @@ let experimental_only ~fin ~earlier ~from_log ~group_unknown ~pkg ~kind ~revdep
      package failing: the cause is not known, and that job's own entry
      (marked experimental) stays, for the LLM as before *)
   let unknown_read j =
-    let k = failure_key j in
-    let rs = List.filter (fun r -> r.Suggestion.key = Some k) earlier in
+    let rs = results_of j in
     rs <> []
     && List.for_all
          (fun r ->
@@ -416,16 +414,16 @@ let experimental_only ~fin ~earlier ~from_log ~group_unknown ~pkg ~kind ~revdep
       (fun j ->
         j.experimental && failed j
         && (not (List.mem (failure_key j) blocking))
-        && (not (covered (failure_key j)))
+        && (not (covered j))
         && not (unknown_read j))
       js
   in
   let keys = Util.dedup (keys_of only) in
   if only <> [] && real_passes js <> [] then begin
     let named = Util.dedup (List.filter_map culprit only) in
-    let on_keys r =
-      match r.Suggestion.key with Some k -> List.mem k keys | None -> false
-    in
+    (* the results of the logs of these jobs, in their order *)
+    let theirs = List.concat_map results_of only in
+    let on_keys r = List.memq r theirs in
     let evidence =
       List.find_opt
         (fun r ->
@@ -573,9 +571,31 @@ let experimental_only ~fin ~earlier ~from_log ~group_unknown ~pkg ~kind ~revdep
       :: !out
   end
 
-let matrix_rules ?(failing_in_log = []) ?(unknown = []) ?(unsure = []) ?run jobs
+(* The results of the logs about job [j]: those of its failure key that list
+   it (a key split by OS has one result per OS: see Suggest.os_splits; so has
+   a dependency failure, one per distribution), else all of its key's (a job
+   whose group was not analysed). *)
+let results_of earlier j =
+  let k = failure_key j in
+  let on_key = List.filter (fun r -> r.Suggestion.key = Some k) earlier in
+  match
+    List.filter (fun r -> List.mem j.variant (Checks.jobs_or_variant r)) on_key
+  with
+  | [] -> on_key
+  | l -> l
+
+let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
     (earlier : Suggestion.t list) match_ pr_packages =
-  let fin j = List.assoc_opt (failure_key j) failing_in_log in
+  let results_of = results_of earlier in
+  (* the package whose step failed in the log of the job *)
+  let fin j =
+    List.find_map
+      (fun r ->
+        match Suggestion.get r.Suggestion.failing with
+        | Some f when f <> "" -> Some f
+        | _ -> None)
+      (results_of j)
+  in
   let unknown = matrix_groups unknown match_ in
   let done_ =
     List.map (fun r -> (Suggestion.get r.Suggestion.failing, r.dep)) earlier
@@ -583,17 +603,13 @@ let matrix_rules ?(failing_in_log = []) ?(unknown = []) ?(unsure = []) ?run jobs
   (* The failures for which a job's log gave a change: the pass/fail pattern
      adds only a workaround next to it (liquidsoap 2.4.6, #30906: its tests
      need base-bytes on OCaml 5, not to be disabled there). *)
-  let from_log =
-    List.filter_map
+  let from_log j =
+    List.exists
       (fun r ->
-        match r.Suggestion.key with
-        | Some k
-          when Suggestion.is_set r.Suggestion.new_
-               || Suggestion.list r.candidates <> []
-               || r.advice <> None ->
-            Some k
-        | _ -> None)
-      earlier
+        Suggestion.is_set r.Suggestion.new_
+        || Suggestion.list r.candidates <> []
+        || r.advice <> None)
+      (results_of j)
   in
   let out = ref [] in
   let groups =
@@ -605,7 +621,7 @@ let matrix_rules ?(failing_in_log = []) ?(unknown = []) ?(unsure = []) ?run jobs
     (fun ((target', revdep, kind), js) ->
       let target = Option.value ~default:"" target' in
       let pkg = match revdep with Some r when r <> "" -> r | _ -> target in
-      experimental_only ~fin ~earlier ~from_log
+      experimental_only ~fin ~results_of ~earlier ~from_log
         ~group_unknown:
           (Option.value ~default:[]
              (List.assoc_opt (target', revdep, kind) unknown))
@@ -753,9 +769,7 @@ let matrix_rules ?(failing_in_log = []) ?(unknown = []) ?(unsure = []) ?run jobs
            killed by SIGSEGV on no-flat-float-array, and fail differently on
            ppc64, riscv64 and FreeBSD under the same CI reason). *)
         let explained_in_log j =
-          List.exists
-            (fun r -> r.Suggestion.rule <> None && r.key = Some (failure_key j))
-            earlier
+          List.exists (fun r -> r.Suggestion.rule <> None) (results_of j)
         in
         let option_fails =
           List.filter_map
@@ -849,11 +863,7 @@ let matrix_rules ?(failing_in_log = []) ?(unknown = []) ?(unsure = []) ?run jobs
           ( List.filter (fun j -> not (gone j)) js,
             List.filter (fun j -> not (gone j)) fails )
         in
-        if
-          fails <> []
-          && not
-               (List.for_all (fun j -> List.mem (failure_key j) from_log) fails)
-        then begin
+        if fails <> [] && not (List.for_all from_log fails) then begin
           let cm = compiler_matrix js in
           match cm with
           | Some (op, v, fv, pv)

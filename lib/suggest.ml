@@ -303,14 +303,6 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
                 splits))
     analysed;
   let results = !results in
-  let failing_in_log =
-    List.filter_map
-      (fun r ->
-        match (r.Suggestion.key, Suggestion.get r.Suggestion.failing) with
-        | Some k, Some f when f <> "" -> Some (k, f)
-        | _ -> None)
-      results
-  in
   (* Jobs that failed because of the CI (tool crash, network) say nothing
      about the package: leave them out of the pass/fail patterns. *)
   let ci = List.filter (Titles.has_rule [ Transient; Ci_failure ]) results in
@@ -355,8 +347,7 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
   in
   let matrix =
     Matrix.collapse_systemic
-      (Matrix.matrix_rules ~failing_in_log ~unknown ~unsure ~run jobs results
-         match_ pr_packages)
+      (Matrix.matrix_rules ~unknown ~unsure ~run jobs results match_ pr_packages)
   in
   (* A matrix suggestion explains the per-job failures that had no rule. *)
   let explained = List.concat_map (fun m -> m.Suggestion.keys) matrix in

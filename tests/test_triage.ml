@@ -1085,7 +1085,13 @@ let test_experimental_only_cause () =
       (Printf.sprintf "macos,macos-homebrew-ocaml-5.3-arm64,%s" v)
   in
   let unexplained j line =
-    let r = d [ ("failing", s "x.1"); ("note", s "Unrecognised error.") ] in
+    let r =
+      d
+        [
+          ("failing", s (Option.get j.Ci.target));
+          ("note", s "Unrecognised error.");
+        ]
+    in
     r.unexplained <- true;
     r.key <- Some (Ci.failure_key j);
     r.key_line <- line;
@@ -1324,6 +1330,39 @@ let test_split_explained () =
   check_true "macOS's job listed"
     (List.exists
        (fun r -> List.mem macos.variant (Checks.jobs_or_variant r))
+       rs)
+
+let test_split_culprit () =
+  (* One failure key on Alpine, Cygwin and MSYS2, split by OS: Alpine's log
+     names the dependency dx.1, the Windows logs dy.1. The pattern (fails only
+     on these three distributions) names no single dependency: each job's
+     own log says which failed. *)
+  let alpine = job "day10,alpine-3.24,x86_64,5.5,x.1"
+  and cygwin = job "day10,cygwin,x86_64,5.5,x.1"
+  and msys2 = job "day10,msys2,x86_64,5.5,x.1" in
+  let jobs =
+    [
+      alpine;
+      cygwin;
+      msys2;
+      job ~category:"passed" "day10,debian-13,x86_64,5.5,x.1";
+    ]
+  in
+  let log url =
+    Printf.sprintf "[ERROR] The compilation of %s failed at \"make\"."
+      (if Util.contains url "alpine" then "dx.1" else "dy.1")
+  in
+  let rs = suggest_logs ~log ~cached:[ cygwin ] jobs in
+  check_strs "pattern"
+    [
+      "Fails only on distributions alpine-3.24, cygwin, msys2: the compilation \
+       of x failed";
+    ]
+    (List.filter_map
+       (fun r ->
+         if r.rule = Some Rule.Platform_matrix then
+           Some (Suggestion.str r.error)
+         else None)
        rs)
 
 let test_compiler_option () =
@@ -4206,6 +4245,7 @@ let () =
           p "split_ci_failure" test_split_ci_failure;
           p "split_explained" test_split_explained;
           p "unread_on_a_broken_image" test_unread_on_a_broken_image;
+          p "split_culprit" test_split_culprit;
           p "compiler_option" test_compiler_option;
           p "pattern_after_a_change_from_the_log"
             test_pattern_after_a_change_from_the_log;
