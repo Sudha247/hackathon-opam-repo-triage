@@ -1813,6 +1813,53 @@ let test_compiler_option () =
        (fun r -> Option.fold ~none:"" ~some:Rule.to_string r.rule)
        (Matrix.collapse_systemic (Matrix.matrix_rules five [] None [])))
 
+let test_experimental_only_systemic () =
+  (* #31054: conf-gtk4's and conf-gdk-pixbuf's own checks fail on FreeBSD,
+     and four packages fail there in them: one pattern, one entry. *)
+  let e pkg dep =
+    d
+      [
+        ("rule", s "experimental-only");
+        ("variant", s (pkg ^ " [build]"));
+        ("failing", s (Option.value ~default:pkg dep));
+        ("where_kind", s "nothing");
+        ( "fix_in",
+          s "nothing (an experimental platform does not block the merge)" );
+        ("confidence", s "high");
+        ( "error",
+          s
+            ("Fails only on FreeBSD (freebsd-15.1), an experimental platform"
+            ^
+            match dep with
+            | Some c -> "; the failure is in the dependency " ^ c
+            | None -> "") );
+        ( "note",
+          s
+            "FreeBSD is experimental on opam-repo-ci: its failures do not \
+             block the merge, and the same job passes on other platforms." );
+      ]
+  in
+  let out =
+    Matrix.collapse_systemic
+      [
+        e "conf-gtk4.3" None;
+        e "conf-gdk-pixbuf-2.1" None;
+        e "ocgdk.0.1" (Some "conf-gtk4.3");
+        e "ocgsk.0.1" (Some "conf-gtk4.3");
+        e "ocgtk.0.1" (Some "conf-gtk4.3");
+        e "ocgdkpixbuf.0.1" (Some "conf-gdk-pixbuf-2.1");
+      ]
+  in
+  check_strs "one entry"
+    [
+      "6 packages [experimental-only]: Fails only on FreeBSD (freebsd-15.1), \
+       an experimental platform; the failure is in a dependency for 4 of them";
+    ]
+    (List.map
+       (fun (r : Suggestion.t) ->
+         Suggestion.str r.variant ^ ": " ^ Suggestion.str r.error)
+       out)
+
 let test_compiler_option_versions () =
   (* flambda fails on OCaml 4.14 and 5.5, each passing on its plain
      compiler: one suggestion that names both versions. *)
@@ -4655,6 +4702,7 @@ let () =
           p "experimental_only_read_cause" test_experimental_only_read_cause;
           p "experimental_only_not_diagnosed"
             test_experimental_only_not_diagnosed;
+          p "experimental_only_systemic" test_experimental_only_systemic;
           p "split_ci_failure" test_split_ci_failure;
           p "split_explained" test_split_explained;
           p "unread_on_a_broken_image" test_unread_on_a_broken_image;

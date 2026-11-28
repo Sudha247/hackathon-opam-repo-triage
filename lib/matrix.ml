@@ -1219,12 +1219,20 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
 let dependency_re = Rx.v {|the dependency \S+|}
 let in_re = Rx.v {|\(in (\S+)\)|}
 
+(* An experimental-only entry's platforms, without the dependency its
+   failure is in: the packages whose own check fails there (conf-gtk4 on
+   FreeBSD, #31054) and those that fail in it are one pattern. *)
+let exp_platforms error =
+  List.hd (Util.split_on ~maxsplit:1 "; the failure is in " error)
+
 let collapse_systemic ?(threshold = 5) (out : Suggestion.t list) =
   let sig_ r =
     let rule = r.rule in
     let pattern =
       if rule = Some Rule.Platform_matrix then
         List.hd (Util.split_on ~maxsplit:1 ": " (Suggestion.str r.error))
+      else if rule = Some Rule.Experimental_only then
+        exp_platforms (Suggestion.str r.error)
       else Suggestion.str r.error
     in
     ( rule,
@@ -1276,6 +1284,35 @@ let collapse_systemic ?(threshold = 5) (out : Suggestion.t list) =
           and unknown =
             List.filter (fun r -> exp_cause_of r = Unknown_cause) rs
           in
+          (* a package may have an entry per kind of cause *)
+          let packages l =
+            List.length
+              (Util.dedup
+                 (List.map
+                    (fun r ->
+                      List.hd
+                        (Util.split_on ~maxsplit:1 " ["
+                           (Suggestion.str r.Suggestion.variant)))
+                    l))
+          in
+          let in_dep =
+            List.filter
+              (fun r ->
+                Util.contains
+                  (Suggestion.str r.Suggestion.error)
+                  "; the failure is in ")
+              rs
+          in
+          let error =
+            pattern
+            ^
+            if in_dep = [] then ""
+            else if packages in_dep = List.length names then
+              "; the failure is in a dependency"
+            else
+              Printf.sprintf "; the failure is in a dependency for %d of them"
+                (packages in_dep)
+          in
           let cons =
             match (upstream, unknown) with
             | r :: _, _ | [], r :: _ -> r
@@ -1289,12 +1326,12 @@ let collapse_systemic ?(threshold = 5) (out : Suggestion.t list) =
                 Printf.sprintf
                   " %d of the %d packages fail with an error in the code, for \
                    upstream to fix; %s: %s"
-                  (List.length upstream) (List.length rs)
+                  (packages upstream) (List.length names)
                   (Suggestion.str_field r.failing)
                   (detail r)
             | [] when unknown <> [] ->
                 Printf.sprintf " The cause is not known for %d of them."
-                  (List.length unknown)
+                  (packages unknown)
             | [] -> ""
           in
           [
@@ -1302,7 +1339,7 @@ let collapse_systemic ?(threshold = 5) (out : Suggestion.t list) =
               ([
                  `Variant
                    (Printf.sprintf "%d packages [experimental-only]"
-                      (List.length rs));
+                      (List.length names));
                  `Failing
                    (Some
                       (String.concat ", " (Util.take 6 names)
@@ -1314,7 +1351,7 @@ let collapse_systemic ?(threshold = 5) (out : Suggestion.t list) =
               @ [
                   `Rule Rule.Experimental_only;
                   `Experimental true;
-                  `Error pattern;
+                  `Error error;
                   `Confidence
                     (Option.value ~default:"high"
                        (Suggestion.get cons.confidence));
