@@ -146,6 +146,16 @@ let cygwin_pkg =
     ("flex", "flex");
   ]
 
+(* What to do when [pkg] finds no `pkg-config` on [on] (Windows): #31054,
+   conf-pkg-config.5 is installed on cygwin, with its depext, and
+   conf-glib-2.1 still finds no `pkg-config`. Also Rules' missing-tool. *)
+let pkgconf_on_windows ~on ~pkg ~excluded =
+  Printf.sprintf
+    "On Windows, conf-pkg-config provides `pkgconf`, and no `pkg-config` on %s \
+     (a depext does not change that): %s should run `pkgconf` on Windows, as \
+     conf-zstd does, or exclude %s (`x-ci-accept-failures` or `available`)."
+    on pkg excluded
+
 let keys_of js = List.map failure_key js
 let variants js = List.map (fun j -> j.variant) js
 let program_re = Rx.v {|(?:Program "?|")([\w.+-]+)|}
@@ -1034,19 +1044,8 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
                               Some
                                 (match tool with
                                 | Some "pkg-config" when windows_only ->
-                                    (* #31054: conf-pkg-config.5 is installed
-                                       on cygwin, with its depext, and
-                                       conf-glib-2.1 still finds no
-                                       `pkg-config`. *)
-                                    Printf.sprintf
-                                      "On Windows, conf-pkg-config provides \
-                                       `pkgconf`, and no `pkg-config` on \
-                                       cygwin (a depext does not change that): \
-                                       %s should run `pkgconf` on Windows, as \
-                                       conf-zstd does, or exclude %s \
-                                       (`x-ci-accept-failures` or \
-                                       `available`)."
-                                      culprit excluded
+                                    pkgconf_on_windows ~on:"cygwin" ~pkg:culprit
+                                      ~excluded
                                 | _ ->
                                     Printf.sprintf
                                       "Add the missing depext%s to %s, or \

@@ -1378,13 +1378,9 @@ let log_rules src err fname opam_text (info : info) (ctx : ctx) job =
                  r
                  @ [
                      `Note
-                       (Printf.sprintf
-                          "On Windows, conf-pkg-config provides `pkgconf`, and \
-                           no `pkg-config` on %s (a depext does not change \
-                           that): %s should run `pkgconf` on Windows, as \
-                           conf-zstd does, or exclude %s \
-                           (`x-ci-accept-failures` or `available`).%s"
-                          platform fname platform cygwinports_note);
+                       (Matrix.pkgconf_on_windows ~on:platform ~pkg:fname
+                          ~excluded:platform
+                       ^ cygwinports_note);
                      `Confidence "medium";
                    ]
                else if is_conf && declared <> [] then
@@ -1827,7 +1823,9 @@ let ci_failure src job text (info : info) pr_packages pr_sha =
     | Some d when d <> "" -> d
     | _ -> if dims.os = "linux" then "debian-13" else dims.os
   in
-  let missing_system_package_fields () =
+  (* [where]: where day10 says the packages are missing, when not on the
+     job's distribution (another architecture's?). *)
+  let missing_system_package_fields ?(where = plat) () =
     [
       `New
         (Some
@@ -1835,9 +1833,16 @@ let ci_failure src job text (info : info) pr_packages pr_sha =
               (accept_failures [ plat ]) plat));
       `Confidence "medium";
       `Note
-        "Either the depext name is wrong for this distribution, the package \
-         needs an extra repository (EPEL, CRB, ports), or it does not exist \
-         there.";
+        ("Either the depext name is wrong for this distribution, the package \
+          needs an extra repository (EPEL, CRB, ports), or it does not exist \
+          there."
+        ^
+        if where = plat then ""
+        else
+          Printf.sprintf
+            " If it exists only on some architectures (not %s), filter the \
+             depext and `available` on `arch` instead."
+            dims.arch);
     ]
   in
   Util.first_some
@@ -1921,20 +1926,7 @@ let ci_failure src job text (info : info) pr_packages pr_sha =
                        "System packages not available on %s: %s (depexts of %s)"
                        where (String.concat ", " names) pkg);
                 ]
-              @ missing_system_package_fields ()
-              @
-              if where = plat then []
-              else
-                [
-                  `Note
-                    (Printf.sprintf
-                       "Either the depext name is wrong for this distribution, \
-                        the package needs an extra repository (EPEL, CRB, \
-                        ports), or it does not exist there. If it exists only \
-                        on some architectures (not %s), filter the depext and \
-                        `available` on `arch` instead."
-                       dims.arch);
-                ]));
+              @ missing_system_package_fields ~where ()));
       (fun () ->
         match
           match ci_crash text with

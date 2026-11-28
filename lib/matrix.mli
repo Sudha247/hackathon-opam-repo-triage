@@ -67,6 +67,10 @@ val matrix_rules :
     {!per_builder}); without it, the pattern trusts any passing main-builder job
     (see {!twin_confidence}). *)
 
+val pkgconf_on_windows : on:string -> pkg:string -> excluded:string -> string
+(** The advice when [pkg] finds no `pkg-config` on [on] (cygwin): run `pkgconf`
+    on Windows, or exclude [excluded]. *)
+
 val error_line_re : Rx.t
 (** A compiler's or a build's error line ("error:", "error[E0308]:", "Error:",
     "fatal error"), not opam's "[ERROR] The compilation of … failed". *)
