@@ -354,20 +354,29 @@ let code_error_rules : Rule.t list =
    compilation of … failed". *)
 let error_line_re = Rx.v {|\berror(\[E\d+\])?:|\bError:|fatal error|}
 
-(* The dependency through which job [j] of package [pkg] fails: the package
-   whose step failed in its log ([fin]: the log names the failure itself;
-   the CI's reason for a dependency failure names only the first of the
-   failed packages, in its own order), else the one the CI's reason names.
-   None when it is [pkg] itself. *)
-let job_culprit ~fin pkg j =
-  let other d =
-    if d <> "" && fst (split_pkg d) <> fst (split_pkg pkg) then Some d else None
+(* What the logs say about a job: [earlier] are the results of the logs
+   read (Suggest's), each with its failure key ([key]) and jobs; the
+   patterns read them only through the functions below. *)
+
+(* The results of the logs about job [j]: those of its failure key that list
+   it (a key split by OS has one result per OS: see Suggest.os_splits; so has
+   a dependency failure, one per distribution), else all of its key's (a job
+   whose group was not analysed). Not a failure of the CI: it says nothing
+   about the package, and its own jobs are left out of the patterns. *)
+let results_of earlier j =
+  let k = failure_key j in
+  let on_key =
+    List.filter
+      (fun r ->
+        r.Suggestion.key = Some k
+        && not (Titles.has_rule [ Transient; Ci_failure ] r))
+      earlier
   in
-  match Option.bind (fin j) other with
-  | Some d -> Some d
-  | None ->
-      if j.category = Dependency then Option.bind (failing_dep j.reason) other
-      else None
+  match
+    List.filter (fun r -> List.mem j.variant (Checks.jobs_or_variant r)) on_key
+  with
+  | [] -> on_key
+  | l -> l
 
 (* A result that says why its job fails: a rule's diagnosis of the log. Not
    a failure of the CI (Transient, Ci_failure) or of the tool (Rule_error),
@@ -376,6 +385,73 @@ let diagnosed (r : Suggestion.t) =
   match r.rule with
   | None | Some (Rule_error | Transient | Ci_failure | Unrecognised) -> false
   | Some _ -> not r.unexplained
+
+(* The package whose step failed in the job's log. *)
+let log_failing earlier j =
+  List.find_map
+    (fun r ->
+      match Suggestion.get r.Suggestion.failing with
+      | Some f when f <> "" -> Some f
+      | _ -> None)
+    (results_of earlier j)
+
+(* The job's log gave a change (a line, a candidate, an advice): a pattern
+   adds only a workaround next to it (liquidsoap 2.4.6, #30906: its tests
+   need base-bytes on OCaml 5, not to be disabled there). *)
+let log_change earlier j =
+  List.exists
+    (fun r ->
+      Suggestion.is_set r.Suggestion.new_
+      || Suggestion.list r.candidates <> []
+      || r.advice <> None)
+    (results_of earlier j)
+
+(* That, or a result kept beside the patterns: experimental-only leaves the
+   job's own entry. *)
+let log_kept earlier j =
+  log_change earlier j
+  || List.exists (fun r -> r.Suggestion.keep) (results_of earlier j)
+
+(* A rule's diagnosis of the job's log: compiler-option does not override
+   it. *)
+let log_explained earlier j = List.exists diagnosed (results_of earlier j)
+
+(* The job's log was read and says nothing: no rule's diagnosis, no
+   compiler's error line (experimental-only leaves the job's entry, for the
+   LLM, unless a conf package fails). *)
+let log_silent earlier j =
+  let rs = results_of earlier j in
+  rs <> []
+  && List.for_all
+       (fun r ->
+         (not (diagnosed r))
+         &&
+         match r.key_line with
+         | Some l -> not (Rx.test error_line_re l)
+         | None -> true)
+       rs
+
+(* The results of the logs of [jobs], in the order of [earlier]: whether one
+   was read, the first diagnosis (quoted by experimental-only), the first
+   compiler's error line. *)
+let logs_of earlier jobs =
+  let theirs = List.concat_map (results_of earlier) jobs in
+  List.filter (fun r -> List.memq r theirs) earlier
+
+(* The dependency through which job [j] of package [pkg] fails: the package
+   whose step failed in its log (the log names the failure itself; the CI's
+   reason for a dependency failure names only the first of the failed
+   packages, in its own order), else the one the CI's reason names. None
+   when it is [pkg] itself. *)
+let job_culprit earlier pkg j =
+  let other d =
+    if d <> "" && fst (split_pkg d) <> fst (split_pkg pkg) then Some d else None
+  in
+  match Option.bind (log_failing earlier j) other with
+  | Some d -> Some d
+  | None ->
+      if j.category = Dependency then Option.bind (failing_dep j.reason) other
+      else None
 
 let os_words = function
   | "macos" -> "macOS"
@@ -399,8 +475,8 @@ let os_words = function
    alternative); an error in the code, upstream (medium confidence); not
    known, nothing to fix with medium confidence. One entry per kind of
    cause: the failures of a group may have different ones. *)
-let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
-    ~revdep ~target ~earlier js out =
+let experimental_only ~earlier ~group_unknown ~pkg ~kind ~revdep ~target js out
+    =
   let failed j = List.mem j.category failing_cats in
   let blocking =
     keys_of
@@ -408,26 +484,12 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
          (fun j -> (not j.experimental) && failed j)
          (js @ group_unknown))
   in
-  (* a job whose log gave a change, or a result kept beside the patterns:
-     that entry stays (marked experimental) *)
-  let covered j =
-    from_log j || List.exists (fun r -> r.Suggestion.keep) (results_of j)
-  in
-  let culprit = job_culprit ~fin pkg in
-  (* a key whose read log has no rule's diagnosis, no error line and no conf
-     package failing: the cause is not known, and that job's own entry
-     (marked experimental) stays, for the LLM as before *)
+  let culprit = job_culprit earlier pkg in
+  (* a read log without a rule's diagnosis, an error line or a conf package
+     failing: the cause is not known, and that job's own entry (marked
+     experimental) stays, for the LLM as before *)
   let unknown_read j =
-    let rs = results_of j in
-    rs <> []
-    && List.for_all
-         (fun r ->
-           (not (diagnosed r))
-           &&
-           match r.key_line with
-           | Some l -> not (Rx.test error_line_re l)
-           | None -> true)
-         rs
+    log_silent earlier j
     &&
     match culprit j with
     | Some d -> not (String.starts_with ~prefix:"conf-" d)
@@ -438,18 +500,16 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
       (fun j ->
         j.experimental && failed j
         && (not (List.mem (failure_key j) blocking))
-        && (not (covered j))
+        && (not (log_kept earlier j))
         && not (unknown_read j))
       js
   in
   (* What the logs of [jobs] say, and the dependencies they name. *)
   let cause_of jobs =
     let named = Util.dedup (List.filter_map culprit jobs) in
-    (* the results of the logs of these jobs, in their order *)
-    let theirs = List.concat_map results_of jobs in
-    let on_keys r = List.memq r theirs in
-    let evidence = List.find_opt (fun r -> diagnosed r && on_keys r) earlier in
-    let read = List.exists on_keys earlier in
+    let logs = logs_of earlier jobs in
+    let evidence = List.find_opt diagnosed logs in
+    let read = logs <> [] in
     (* the conf packages failing: those named, and the package itself when
        the CI's reason of its unread job names it (day10's "conf-gtk4.3
        failed:" on conf-gtk4.3's own job, #31054) *)
@@ -459,7 +519,7 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
       if
         List.exists
           (fun j ->
-            fin j = None
+            log_failing earlier j = None
             && j.category = Dependency
             && Option.map (fun d -> fst (split_pkg d)) (failing_dep j.reason)
                = Some (fst (split_pkg pkg)))
@@ -498,9 +558,9 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
             List.find_map
               (fun r ->
                 match r.Suggestion.key_line with
-                | Some l when on_keys r && Rx.test error_line_re l -> Some l
+                | Some l when Rx.test error_line_re l -> Some l
                 | _ -> None)
-              earlier
+              logs
           with
           | Some l -> `Code (Some l)
           | None -> `Unknown)
@@ -610,12 +670,12 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
   if only <> [] && real_passes js <> [] then begin
     (* the jobs of one failure key and the same results *)
     let unit_of j =
-      let k = failure_key j and rs = results_of j in
+      let k = failure_key j and rs = results_of earlier j in
       List.filter
         (fun j' ->
           failure_key j' = k
           &&
-          let rs' = results_of j' in
+          let rs' = results_of earlier j' in
           List.length rs' = List.length rs && List.for_all2 ( == ) rs' rs)
         only
     in
@@ -633,52 +693,11 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
       (Util.dedup (List.map snd kinds))
   end
 
-(* The results of the logs about job [j]: those of its failure key that list
-   it (a key split by OS has one result per OS: see Suggest.os_splits; so has
-   a dependency failure, one per distribution), else all of its key's (a job
-   whose group was not analysed). Not a failure of the CI: it says nothing
-   about the package, and its own jobs are left out of the patterns. *)
-let results_of earlier j =
-  let k = failure_key j in
-  let on_key =
-    List.filter
-      (fun r ->
-        r.Suggestion.key = Some k
-        && not (Titles.has_rule [ Transient; Ci_failure ] r))
-      earlier
-  in
-  match
-    List.filter (fun r -> List.mem j.variant (Checks.jobs_or_variant r)) on_key
-  with
-  | [] -> on_key
-  | l -> l
-
 let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
     (earlier : Suggestion.t list) match_ pr_packages =
-  let results_of = results_of earlier in
-  (* the package whose step failed in the log of the job *)
-  let fin j =
-    List.find_map
-      (fun r ->
-        match Suggestion.get r.Suggestion.failing with
-        | Some f when f <> "" -> Some f
-        | _ -> None)
-      (results_of j)
-  in
   let unknown = matrix_groups unknown match_ in
   let done_ =
     List.map (fun r -> (Suggestion.get r.Suggestion.failing, r.dep)) earlier
-  in
-  (* The failures for which a job's log gave a change: the pass/fail pattern
-     adds only a workaround next to it (liquidsoap 2.4.6, #30906: its tests
-     need base-bytes on OCaml 5, not to be disabled there). *)
-  let from_log j =
-    List.exists
-      (fun r ->
-        Suggestion.is_set r.Suggestion.new_
-        || Suggestion.list r.candidates <> []
-        || r.advice <> None)
-      (results_of j)
   in
   let out = ref [] in
   let groups =
@@ -695,7 +714,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
       (let unsure_here, sure =
          List.partition (fun j -> List.memq j unsure) js
        in
-       experimental_only ~fin ~results_of ~earlier ~from_log
+       experimental_only ~earlier
          ~group_unknown:
            (Option.value ~default:[]
               (List.assoc_opt (target', revdep, kind) unknown)
@@ -705,7 +724,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
       if fails <> [] then begin
         (* Who has to change: a failing dependency (named by CI, or found in
            the log's ERROR block), or the package itself. *)
-        let named = Util.dedup (List.map (job_culprit ~fin pkg) fails) in
+        let named = Util.dedup (List.map (job_culprit earlier pkg) fails) in
         let culprit = match named with [ Some d ] -> Some d | _ -> None in
         let owner = Option.value ~default:pkg culprit in
         let tests_only =
@@ -824,13 +843,12 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
            its failed jobs are on such variants (#31312: nx's tests are
            killed by SIGSEGV on no-flat-float-array, and fail differently on
            ppc64, riscv64 and FreeBSD under the same CI reason). *)
-        let explained_in_log j = List.exists diagnosed (results_of j) in
         let option_fails =
           List.filter_map
             (fun j ->
               match compiler_option j with
               | Some (v, opt)
-                when (not (explained_in_log j))
+                when (not (log_explained earlier j))
                      && List.exists
                           (fun p -> p.platform = [ "compilers"; v ])
                           (real_passes js) ->
@@ -923,7 +941,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
           ( List.filter (fun j -> not (gone j)) js,
             List.filter (fun j -> not (gone j)) fails )
         in
-        if fails <> [] && not (List.for_all from_log fails) then begin
+        if fails <> [] && not (List.for_all (log_change earlier) fails) then begin
           let cm = compiler_matrix js in
           match cm with
           | Some (op, v, fv, pv)
