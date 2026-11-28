@@ -189,6 +189,14 @@ let twin_confidence run j t =
 (* The builder (day10 or the main one) and distribution of a job: one image. *)
 let builder_distro j = (starts_day10 j, (job_dims j).distro)
 
+let on_broken_images ~broken jobs =
+  let images = List.map builder_distro broken in
+  List.filter
+    (fun j ->
+      let ((_, distro) as k) = builder_distro j in
+      distro <> None && List.mem k images)
+    jobs
+
 (* One run per builder and distribution: the jobs of a push run together. *)
 let per_builder run =
   let memo = Hashtbl.create 8 in

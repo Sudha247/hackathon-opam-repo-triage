@@ -39,6 +39,10 @@ val offline_ref : bool ref
 
 val is_offline : unit -> bool
 
+val recording : unit -> bool
+(** Whether [OPAM_CI_RECORD=1]: recording a test fixture (what is fetched is
+    kept as it is, and the dates in it are not checked). *)
+
 val offline_misses : string list ref
 (** What offline mode could not find in the cache, in order. *)
 

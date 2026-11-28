@@ -14,21 +14,10 @@ type run = {
 }
 (** When and on what a job ran, from its log. *)
 
-val twin_max_days : int
-(** A main-builder job that passed more than this many days from a day10
-    failure, on another master commit, says nothing about it. *)
-
-val twin_confidence :
-  (Ci.job -> run) option -> Ci.job -> Ci.job -> string option
-(** [twin_confidence run j t]: how much the main builder's job [t], which passed
-    on the distribution, architecture and OCaml version of the day10 failure
-    [j], shows that [j] fails because of day10: "high" when both ran on the same
-    master commit or within a day (one push), "medium" within {!twin_max_days},
-    [None] for an older run or one [run] cannot date. Without [run], "high". *)
-
-val builder_distro : Ci.job -> bool * string option
-(** Whether the job ran on day10 (else on the main builder), and its
-    distribution: the image it ran in. *)
+val on_broken_images : broken:Ci.job list -> Ci.job list -> Ci.job list
+(** [on_broken_images ~broken jobs]: the jobs that ran on the builder (day10 or
+    the main one) and distribution of one of [broken], whose log showed a broken
+    image (see ci_failure in rules.ml). *)
 
 val per_builder : (Ci.job -> run) -> Ci.job -> run
 (** [per_builder run]: [run] read once per builder (day10 or the main one) and
@@ -68,8 +57,10 @@ val matrix_rules :
     where the CI's image failed other jobs: unknown as well, unless a
     main-builder pass makes them builder-specific. [run]: when and on what a job
     ran (read from its log, once per builder and distribution: see
-    {!per_builder}); without it, the pattern trusts any passing main-builder job
-    (see {!twin_confidence}). *)
+    {!per_builder}): a passing main-builder job vouches for a day10 failure on
+    its distribution, architecture and OCaml version with high confidence on the
+    same master commit or within a day (one push), medium within 3 days, not
+    otherwise; without [run], it vouches for it (high). *)
 
 val pkgconf_on_windows : on:string -> pkg:string -> excluded:string -> string
 (** The advice when [pkg] finds no `pkg-config` on [on] (cygwin): run `pkgconf`

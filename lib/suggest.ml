@@ -326,19 +326,11 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
     List.filter_map
       (fun r ->
         if r.Suggestion.broken_platform then
-          Option.bind r.Suggestion.variant (fun v ->
-              Option.map Matrix.builder_distro
-                (Hashtbl.find_opt jobs_by_variant v))
+          Option.bind r.Suggestion.variant (Hashtbl.find_opt jobs_by_variant)
         else None)
       ci
   in
-  let unsure =
-    List.filter
-      (fun j ->
-        let ((_, distro) as k) = Matrix.builder_distro j in
-        distro <> None && List.mem k broken)
-      (List.concat dropped)
-  in
+  let unsure = Matrix.on_broken_images ~broken (List.concat dropped) in
   let matrix =
     Matrix.collapse_systemic
       (Matrix.matrix_rules ~unknown ~unsure ~run jobs results match_ pr_packages)

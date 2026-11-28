@@ -957,9 +957,16 @@ let test_builder_specific_twin_age () =
      2026-02-10), nor from a run the logs do not date. *)
   let fail = job "day10,debian-13,x86_64,5.3,x.1"
   and classic = job ~category:"passed" "compilers,5.3,x.1" in
+  (* the confidence of the builder-specific suggestion, if any *)
+  let confidence ?run () =
+    List.find_map
+      (fun r ->
+        if r.rule = Some Rule.Builder_specific then Suggestion.get r.confidence
+        else None)
+      (Matrix.matrix_rules ?run [ fail; classic ] [] None [ "x.1" ])
+  in
   let conf day10 main =
-    let run j : Matrix.run = if j == fail then day10 else main in
-    Matrix.twin_confidence (Some run) fail classic
+    confidence ~run:(fun j : Matrix.run -> if j == fail then day10 else main) ()
   in
   let at ?base day : Matrix.run = { day = Some day; base } in
   Alcotest.(check (list (option string)))
@@ -980,7 +987,7 @@ let test_builder_specific_twin_age () =
       conf (at ~base:"b" 20739) (at ~base:"c" 20736);
       conf (at ~base:"b" 20739) (at ~base:"c" 20494);
       conf { day = None; base = None } (at 20739);
-      Matrix.twin_confidence None fail classic;
+      confidence ();
     ];
   (* In the pattern: a stale pass leaves the failure to the log. *)
   let rules run =

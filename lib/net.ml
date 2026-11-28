@@ -8,6 +8,7 @@ let net : int Odict.t =
 let offline = Sys.getenv_opt "OPAM_CI_OFFLINE" = Some "1"
 let offline_ref = ref offline
 let is_offline () = !offline_ref
+let recording () = Sys.getenv_opt "OPAM_CI_RECORD" = Some "1"
 let write_atomic_hook : (string -> string -> unit) ref = ref (fun _ _ -> ())
 
 let counts_json () : Json.t =
@@ -233,7 +234,7 @@ let gh_api ?(cache_dir = ".opam-ci-cache") ?(cache = true) path : Json.t option
                     net_error ();
                     None
                 | Some v ->
-                    if cache || Sys.getenv_opt "OPAM_CI_RECORD" = Some "1" then
+                    if cache || recording () then
                       write_atomic disk (Json.dumps v);
                     Hashtbl.replace gh_cache path v;
                     Some v)

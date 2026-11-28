@@ -488,7 +488,7 @@ let load_commit ?(refresh = false) sha cache_dir =
   data.unfinished <- List.length (unfinished_jobs data.jobs);
   (* A test fixture is a snapshot: keep the page when recording one, even if
      some jobs never finish (stuck experimental jobs on old commits). *)
-  if data.unfinished > 0 && Sys.getenv_opt "OPAM_CI_RECORD" <> Some "1" then
+  if data.unfinished > 0 && not (recording ()) then
     Util.remove (cache_path url cache_dir);
   (page, data)
 
