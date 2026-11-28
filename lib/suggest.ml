@@ -304,23 +304,18 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
     analysed;
   let results = !results in
   (* Jobs that failed because of the CI (tool crash, network) say nothing
-     about the package: leave them out of the pass/fail patterns. *)
+     about the package: leave them out of the pass/fail patterns. Those of
+     the result's group: its failure key's (not those of a part split by
+     OS: see [os_splits]), or the same dependency failure of other packages
+     on that distribution (the fedora-45 image of day10 without /usr/bin/env
+     made them a pattern of their own). Not the same dependency failure on
+     another distribution: another group, whose log says why (a genuine
+     failure on alpine). *)
   let ci = List.filter (Titles.has_rule [ Transient; Ci_failure ]) results in
-  (* not a group split by OS (see [os_splits]): only its own jobs then *)
-  let transient =
-    List.filter
-      (fun k -> not (List.mem k !split_keys))
-      (List.concat_map keys_of ci)
-  in
-  (* ... and the jobs merged with them (the same dependency failure of other
-     packages, on that distribution: the fedora-45 image of day10 without
-     /usr/bin/env made them a pattern of their own) *)
   let ci_jobs = List.concat_map Checks.jobs_or_variant ci in
   let unknown, jobs =
     List.partition
-      (fun j ->
-        j.status = Failed
-        && (List.mem (failure_key j) transient || List.mem j.variant ci_jobs))
+      (fun j -> j.status = Failed && List.mem j.variant ci_jobs)
       data.jobs
   in
   (* A broken image fails every job of its builder and distribution: the
