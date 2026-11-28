@@ -132,6 +132,19 @@ module T : sig
     mutable errors : string list option;  (** on the page: their errors *)
     mutable notes : string list option;  (** on the page: their notes *)
     mutable extra : (string * Json.t) list;
+    (* The members below are internal to the analysis: set by the rules
+       (distros, depexts, check, installed, unexplained, broken_platform),
+       Suggest (key, keys, keep, plat, key_line) and Matrix (keys), read by
+       Matrix, Context, Checks and Llm, and cleared by Suggest before the
+       results leave it (in three places, each after its last reader:
+       key... key_line after the matrix, plat and unexplained after the
+       merge of the same suggestion on several platforms, installed after
+       the checks). They are not in a record of their own beside the
+       suggestion: the rules build them with the same [set] list as the
+       printed members, and Suggest merges and drops suggestions by physical
+       identity, so a side record would have to follow each suggestion
+       through every merge (an association by [==] in Rules, Suggest,
+       Matrix, Context, Checks and Llm) for no change in what they say. *)
     mutable key : Ci.failure_key option;  (** the failure it was found from *)
     mutable keys : Ci.failure_key list;  (** a pattern's failures *)
     mutable keep : bool;
