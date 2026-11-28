@@ -494,6 +494,29 @@ let os_words = function
   | "linux" -> "Linux"
   | o -> o
 
+(* The kind of cause of an experimental-only failure, which decides its
+   entry's place and confidence (and is read back from them when entries are
+   collapsed: see collapse_systemic). *)
+type exp_cause = Platform_cause | Code_cause | Unknown_cause
+
+let exp_cause_fields = function
+  | Code_cause ->
+      Where.fix_where Upstream "upstream (the package's source)"
+      @ [ `Confidence "medium" ]
+  | (Platform_cause | Unknown_cause) as c ->
+      Where.fix_where Nothing
+        "nothing (an experimental platform does not block the merge)"
+      @ [ `Confidence (if c = Platform_cause then "high" else "medium") ]
+
+let exp_cause_of (r : Suggestion.t) =
+  if r.where_kind = Some Upstream then Code_cause
+  else if Suggestion.get r.confidence = Some "high" then Platform_cause
+  else Unknown_cause
+
+(* The end of an experimental-only entry's first sentence: what follows is
+   its log's (see collapse_systemic). *)
+let exp_head_end = "the same job passes on other platforms."
+
 (* A failure only on experimental platforms (macOS and FreeBSD on
    opam-repo-ci), which do not block the merge: the failed jobs of a failure
    key that are all experimental (no non-experimental job, CI failures
@@ -536,6 +559,11 @@ let experimental_only ~earlier ~group_unknown ~label ~pkg ~kind js =
         && (not (log_kept earlier j))
         && not (unknown_read j))
       js
+  in
+  let kind_of = function
+    | `Platform _ -> Platform_cause
+    | `Code _ -> Code_cause
+    | `Unknown -> Unknown_cause
   in
   (* What the logs of [jobs] say, and the dependencies they name. *)
   let cause_of jobs =
@@ -635,10 +663,11 @@ let experimental_only ~earlier ~group_unknown ~label ~pkg ~kind js =
     let note =
       Printf.sprintf
         "%s experimental on opam-repo-ci: %s failures do not block the merge, \
-         and the same job passes on other platforms."
+         and %s"
         (String.concat " and " oses
         ^ if List.length oses > 1 then " are" else " is")
         (if List.length oses > 1 then "their" else "its")
+        exp_head_end
       ^ (match evidence with
         | Some r ->
             Printf.sprintf " Its log: %s: %s%s" (Titles.title_of r)
@@ -660,11 +689,7 @@ let experimental_only ~earlier ~group_unknown ~label ~pkg ~kind js =
     in
     Suggestion.make
       ([ `Variant label; `Failing (Some failing) ]
-      @ (match cause with
-        | `Code _ -> Where.fix_where Upstream "upstream (the package's source)"
-        | _ ->
-            Where.fix_where Nothing
-              "nothing (an experimental platform does not block the merge)")
+      @ exp_cause_fields (kind_of cause)
       @ [
           `Rule Rule.Experimental_only;
           `Experimental true;
@@ -685,15 +710,11 @@ let experimental_only ~earlier ~group_unknown ~label ~pkg ~kind js =
                    ^ (if List.length l > 1 then "the dependencies "
                       else "the dependency ")
                    ^ String.concat ", " (List.sort_uniq compare l)));
-          `Confidence (match cause with `Platform _ -> "high" | _ -> "medium");
           `Note note;
           `Keys keys;
           `Jobs (variants only);
         ]
       @ alternative)
-  in
-  let kind_of c =
-    match c with `Platform _ -> 0 | `Code _ -> 1 | `Unknown -> 2
   in
   if only = [] || real_passes js = [] then []
   else begin
@@ -1243,9 +1264,7 @@ let collapse_systemic ?(threshold = 5) (out : Suggestion.t list) =
              confidence when a cause is not known. *)
           let base r =
             let b, m, _ =
-              Util.partition
-                (Suggestion.str r.Suggestion.note)
-                "other platforms."
+              Util.partition (Suggestion.str r.Suggestion.note) exp_head_end
             in
             b ^ m
           in
@@ -1253,12 +1272,9 @@ let collapse_systemic ?(threshold = 5) (out : Suggestion.t list) =
             let n = Suggestion.str r.Suggestion.note in
             String.trim (Util.slice ~start:(String.length (base r)) n)
           in
-          let upstream =
-            List.filter (fun r -> r.Suggestion.where_kind = Some Upstream) rs
+          let upstream = List.filter (fun r -> exp_cause_of r = Code_cause) rs
           and unknown =
-            List.filter
-              (fun r -> Suggestion.get r.Suggestion.confidence = Some "medium")
-              rs
+            List.filter (fun r -> exp_cause_of r = Unknown_cause) rs
           in
           let cons =
             match (upstream, unknown) with
