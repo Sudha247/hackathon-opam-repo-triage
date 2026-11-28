@@ -320,17 +320,16 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
   in
   (* A broken image fails every job of its builder and distribution: the
      failures there whose log was not read may be the same (#29582: the
-     fedora-45 image of day10). *)
+     fedora-45 image of day10). The image of the job whose log says so, not
+     those of the other jobs of its group. *)
   let broken =
-    List.concat_map
+    List.filter_map
       (fun r ->
         if r.Suggestion.broken_platform then
-          List.filter_map
-            (fun v ->
+          Option.bind r.Suggestion.variant (fun v ->
               Option.map Matrix.builder_distro
                 (Hashtbl.find_opt jobs_by_variant v))
-            (Checks.jobs_or_variant r)
-        else [])
+        else None)
       ci
   in
   let unsure =

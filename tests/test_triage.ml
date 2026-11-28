@@ -1507,6 +1507,39 @@ let test_ci_failure_of_a_dependency () =
               "only on distributions alpine-3.24")
        rs)
 
+let test_broken_image_of_the_log () =
+  (* x.1 fails with one reason on day10's fedora-45 and alpine-3.24; the log
+     read, fedora-45's, shows its broken image. Only fedora-45's image is
+     broken: y.1's unread failure on alpine-3.24 is a failure, and with
+     cygwin's makes a pattern. *)
+  let jobs =
+    [
+      job "day10,fedora-45,x86_64,5.5,x.1";
+      job "day10,alpine-3.24,x86_64,5.5,x.1";
+      job ~category:"passed" "day10,debian-13,x86_64,5.5,x.1";
+      job ~reason:"The compilation of y failed"
+        "day10,alpine-3.24,x86_64,5.5,y.1";
+      job ~reason:"The compilation of y failed" "day10,cygwin,x86_64,5.5,y.1";
+      job ~category:"passed" "day10,debian-13,x86_64,5.5,y.1";
+    ]
+  in
+  let log url =
+    if Util.contains url "fedora" then
+      {|runc run failed: unable to start container process: exec: "/usr/bin/env": stat /usr/bin/env: no such file or directory|}
+    else "[ERROR] The compilation of y.1 failed at \"make\"."
+  in
+  check_strs "y.1's pattern"
+    [
+      "Fails only on distributions alpine-3.24, cygwin: the compilation of y \
+       failed";
+    ]
+    (List.filter_map
+       (fun r ->
+         if r.rule = Some Rule.Platform_matrix then
+           Some (Suggestion.str r.error)
+         else None)
+       (suggest_logs ~max:1 ~log ~cached:[] jobs))
+
 let test_compiler_option () =
   (* A job that fails only on a compiler-option variant and passes on the
      plain compiler of that version (#31312: nx on no-flat-float-array;
@@ -4392,6 +4425,7 @@ let () =
           p "split_culprit" test_split_culprit;
           p "builder_specific_keys" test_builder_specific_keys;
           p "ci_failure_of_a_dependency" test_ci_failure_of_a_dependency;
+          p "broken_image_of_the_log" test_broken_image_of_the_log;
           p "compiler_option" test_compiler_option;
           p "pattern_after_a_change_from_the_log"
             test_pattern_after_a_change_from_the_log;
