@@ -1475,6 +1475,41 @@ let test_unread_experimental_on_a_broken_image () =
          else None)
        (suggest_logs ~max:1 ~log ~cached:[] jobs))
 
+let test_llm_unanswered_while_running () =
+  (* CI still running: the LLM is not asked, and the failures it would be
+     asked about are counted as apply_llm tells them apart: two failures of
+     x.1 without an error from the rules, whose logs' key error lines
+     differ, are two questions. *)
+  let jobs =
+    [
+      job ~reason:"The compilation of x failed at a"
+        "day10,alpine-3.24,x86_64,5.5,x.1";
+      job ~reason:"The compilation of x failed at b"
+        "day10,fedora-44,x86_64,5.5,x.1";
+    ]
+  in
+  let log url =
+    Printf.sprintf
+      "Error: the %s one\n[ERROR] The compilation of x.1 failed at \"make\"."
+      (if Util.contains url "alpine" then "first" else "second")
+  in
+  let fetch = !Suggest.fetch_hook and lfetch = !Llm.fetch_hook in
+  (Suggest.fetch_hook := fun url _ -> log url);
+  (Llm.fetch_hook := fun url _ -> log url);
+  Net.offline_ref := true;
+  let data = { (data jobs) with unfinished = 1 } in
+  Fun.protect
+    ~finally:(fun () ->
+      Suggest.fetch_hook := fetch;
+      Llm.fetch_hook := lfetch)
+    (fun () ->
+      ignore
+        (Suggest.suggest (String.make 40 '0') data
+           (Sources.create (tmpdir ()))
+           (tmpdir ()) 6 None
+           (Some { Suggest.limit = 5; model = "m"; dry_run = false })));
+  Alcotest.(check (option int)) "two questions" (Some 2) data.llm_unanswered
+
 let test_split_ci_failure () =
   (* One failure key on Alpine and Cygwin; Cygwin's log is a CI failure (its
      image), Alpine's a build failure: the CI failure makes only Cygwin's
@@ -4621,6 +4656,7 @@ let () =
           p "split_explained" test_split_explained;
           p "unread_on_a_broken_image" test_unread_on_a_broken_image;
           p "split_culprit" test_split_culprit;
+          p "llm_unanswered_while_running" test_llm_unanswered_while_running;
           p "unread_experimental_on_a_broken_image"
             test_unread_experimental_on_a_broken_image;
           p "builder_specific_keys" test_builder_specific_keys;

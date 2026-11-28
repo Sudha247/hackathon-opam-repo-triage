@@ -457,10 +457,7 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
       (* The prompt shows the job's results on the other platforms, which
         change as jobs finish: each analysis would pay again (the cache key
         is the prompt). Asked once CI has finished. *)
-      let n =
-        List.length
-          (Util.dedup (List.map Llm.llm_sig (Llm.llm_todo results data)))
-      in
+      let n = Llm.llm_questions results data cache_dir in
       data.llm_unanswered <- Some n;
       if n > 0 then
         prerr_endline

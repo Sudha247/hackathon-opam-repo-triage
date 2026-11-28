@@ -873,12 +873,10 @@ let exn_name e =
 
 let check_verify_that_re = Rx.v {|^(Check|Verify)( that)?:?\s*|}
 
-let apply_llm (results : Suggestion.t list) (data : Ci.data) src cache_dir
-    pr_packages limit model dry_run =
-  let job_of v = List.find (fun (j : Ci.job) -> j.variant = v) data.jobs in
-  let todo = llm_todo results data in
+(* The texts of the logs, each read once. *)
+let log_texts cache_dir =
   let texts = Hashtbl.create 16 in
-  let text_of url =
+  fun url ->
     match Hashtbl.find_opt texts url with
     | Some t -> t
     | None ->
@@ -888,22 +886,32 @@ let apply_llm (results : Suggestion.t list) (data : Ci.data) src cache_dir
         in
         Hashtbl.replace texts url t;
         t
-  in
-  (* Without an error from the rules, the log's key error line tells failures
-     apart (a conf package's check fails differently per distribution). *)
-  let sigs =
-    List.map
-      (fun r ->
-        let key_line =
-          if Suggestion.nonempty r.Suggestion.error then None
-          else
-            match text_of (Suggestion.str r.Suggestion.url) with
-            | Ok text -> ( try !key_error_line_hook text with _ -> None)
-            | Error _ -> None
-        in
-        (r, llm_sig ?key_line r))
-      todo
-  in
+
+(* Without an error from the rules, the log's key error line tells failures
+   apart (a conf package's check fails differently per distribution). *)
+let llm_sigs ~text_of todo =
+  List.map
+    (fun r ->
+      let key_line =
+        if Suggestion.nonempty r.Suggestion.error then None
+        else
+          match text_of (Suggestion.str r.Suggestion.url) with
+          | Ok text -> ( try !key_error_line_hook text with _ -> None)
+          | Error _ -> None
+      in
+      (r, llm_sig ?key_line r))
+    todo
+
+let llm_questions results data cache_dir =
+  let sigs = llm_sigs ~text_of:(log_texts cache_dir) (llm_todo results data) in
+  List.length (Util.dedup (List.map snd sigs))
+
+let apply_llm (results : Suggestion.t list) (data : Ci.data) src cache_dir
+    pr_packages limit model dry_run =
+  let job_of v = List.find (fun (j : Ci.job) -> j.variant = v) data.jobs in
+  let todo = llm_todo results data in
+  let text_of = log_texts cache_dir in
+  let sigs = llm_sigs ~text_of todo in
   let sig_of r = List.assq r sigs in
   let seen = Hashtbl.create 16
   and answers = Hashtbl.create 16

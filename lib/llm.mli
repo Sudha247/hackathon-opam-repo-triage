@@ -30,6 +30,11 @@ val apply_llm :
 val llm_todo : Suggestion.t list -> Ci.data -> Suggestion.t list
 (** The failures to ask the LLM about: those no rule explains. *)
 
+val llm_questions : Suggestion.t list -> Ci.data -> string -> int
+(** [llm_questions results data cache_dir]: how many distinct failures
+    {!apply_llm} would ask the LLM about (their signatures, see {!llm_sig}, with
+    the key error line of their logs). *)
+
 val llm_sig : ?key_line:string -> Suggestion.t -> string
 (** Failures with the same signature share one answer: the same error from the
     rules, digits aside (the same error on other platforms); without one, the
