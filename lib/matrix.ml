@@ -156,6 +156,23 @@ let pkgconf_on_windows ~on ~pkg ~excluded =
      conf-zstd does, or exclude %s (`x-ci-accept-failures` or `available`)."
     on pkg excluded
 
+(* The missing-tool results of the logs about [culprit] (the failing
+   dependency of a pattern), in order. *)
+let missing_tool_of earlier culprit =
+  List.filter
+    (fun r ->
+      Suggestion.get r.Suggestion.failing = culprit
+      && r.rule = Some Rule.Missing_tool)
+    earlier
+
+(* Whether a missing-tool note already says what to change in the package
+   metadata: Rules' "... Nothing to change in conf-x." (a depext the CI did
+   not install) and "... Add one, unless the CI image should already have
+   it." (no depext for the platform). The rule's result says so only in
+   its note. *)
+let says_what_to_change note =
+  Util.contains note "Nothing to change" || Util.contains note "Add one"
+
 let keys_of js = List.map failure_key js
 let variants js = List.map (fun j -> j.variant) js
 let program_re = Rx.v {|(?:Program "?|")([\w.+-]+)|}
@@ -756,16 +773,11 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
                    (fun j -> Option.value ~default:"" (job_dims j).distro)
                    tj)
             in
+            (* the first missing-tool diagnosis of the failing package *)
             let evidence =
-              List.find_map
-                (fun r ->
-                  if
-                    Suggestion.get r.Suggestion.failing = culprit
-                    && r.rule = Some Missing_tool
-                  then Some r.note
-                  else None)
-                earlier
-              |> Option.join
+              match missing_tool_of earlier culprit with
+              | r :: _ -> r.note
+              | [] -> None
             in
             let note =
               Printf.sprintf
@@ -777,10 +789,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
               (* Not after a depext to add (conf-bison's {os-family =
                  "centos"}, which opam never matches: the main builder's
                  image has bison anyway). *)
-              let e = Option.value ~default:"" evidence in
-              if
-                Util.contains e "Nothing to change" || Util.contains e "Add one"
-              then ""
+              if says_what_to_change (Option.value ~default:"" evidence) then ""
               else " Nothing to change in the package metadata."
             in
             out :=
@@ -1016,17 +1025,19 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
                   let new_ =
                     match culprit with
                     | Some culprit -> (
-                        let tool = ref None in
-                        List.iter
-                          (fun r ->
-                            if
-                              Suggestion.get r.Suggestion.failing = Some culprit
-                              && r.rule = Some Missing_tool
-                            then
-                              tool :=
-                                Rx.search program_re (Suggestion.str r.error))
-                          earlier;
-                        let tool = Option.map (fun m -> Rx.group m 1) !tool in
+                        (* the tool of the last missing-tool diagnosis of
+                           the failing package (none if its error names no
+                           program) *)
+                        let tool =
+                          match
+                            List.rev (missing_tool_of earlier (Some culprit))
+                          with
+                          | r :: _ ->
+                              Option.map
+                                (fun m -> Rx.group m 1)
+                                (Rx.search program_re (Suggestion.str r.error))
+                          | [] -> None
+                        in
                         (* A cygwin depext only for a failure on Windows only
                            (not cygwin, fedora-45 and msys2). *)
                         let windows_only =
