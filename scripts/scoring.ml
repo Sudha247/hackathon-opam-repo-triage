@@ -38,7 +38,8 @@ let advice_fields =
   [
     (* conf-no-depext: "Add depexts for cygwin to conf-x", "Add depexts to
        conf-x"; platform-matrix: "Add the missing depext for alpine to x, or
-       exclude alpine there (...)" (its other way is not counted) *)
+       exclude alpine there (`x-ci-accept-failures` or `available`)" (its
+       other way, by the backquoted fields: see [opam_fields]) *)
     ((fun a -> String.starts_with ~prefix:"Add depexts" a), "field:depexts");
     ( (fun a -> String.starts_with ~prefix:"Add the missing depext" a),
       "field:depexts" );

@@ -1,8 +1,12 @@
 (** Rules on the pass/fail pattern of the jobs of a package: a failure on every
-    older (or newer) OCaml version gives an [ocaml] bound, one only on Windows,
-    one architecture or some distributions gives a platform restriction, one
-    only on the day10 builder where the main builder passes is the day10
-    environment's. *)
+    older (or newer) OCaml version gives an [ocaml] bound (compiler-matrix), one
+    only on Windows, one architecture or some distributions gives a platform
+    restriction (platform-matrix), one only on the day10 builder where the main
+    builder passes is the day10 environment's (builder-specific), one only on a
+    compiler-option variant (flambda, no-flat-float-array, ...) where the plain
+    compiler passes is the option's (compiler-option), and one only on
+    experimental platforms (macOS, FreeBSD) does not block the merge
+    (experimental-only). *)
 
 type run = {
   day : int option;  (** the day the job ran (days since the epoch) *)

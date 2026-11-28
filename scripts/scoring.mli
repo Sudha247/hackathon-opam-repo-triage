@@ -24,12 +24,12 @@ val is_advice_only : Triage.Suggestion.t -> bool
 val advice_tokens : Triage.Suggestion.t -> S.t
 (** The field an advice-only suggestion names, by the phrases of the rules that
     give one: "Add depexts …" (conf-no-depext) and "Add the missing depext …"
-    (platform-matrix; its other way, excluding the platform, is not counted):
-    [field:depexts]; "… the test command …" (test-needs-other-package: give the
-    test command its directories or remove it): [field:runtest]; and the opam
-    fields it names in backquotes ("exclude Windows there
-    (`x-ci-accept-failures` or `available`)"), from a fixed list. Any other
-    advice names no field: empty, and the suggestion is not scored. *)
+    (platform-matrix; its other way, excluding the platform, by the backquoted
+    fields below): [field:depexts]; "… the test command …"
+    (test-needs-other-package: give the test command its directories or remove
+    it): [field:runtest]; and the opam fields it names in backquotes ("exclude
+    Windows there (`x-ci-accept-failures` or `available`)"), from a fixed list.
+    Any other advice names no field: empty, and the suggestion is not scored. *)
 
 val suggestion_tokens : Triage.Suggestion.t -> S.t
 (** What a suggestion would change: its dependency, candidates, [alternative],

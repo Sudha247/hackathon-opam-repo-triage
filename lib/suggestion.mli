@@ -151,8 +151,10 @@ module T : sig
         (** a failure of the CI that every job of its builder and distribution
             has (a broken image: see ci_failure in rules.ml) *)
     mutable key_line : string option;
-        (** the key error line of the job's log (Llm.key_error_line), for the
-            matrix rules *)
+        (** for an experimental job's log: its first compiler's or build's error
+            line ({!Matrix.error_line_re}), else its key error line
+            ({!Llm.key_error_line}); what {!Matrix} tells an error in the code
+            by (experimental-only) *)
     mutable placed : bool;
         (** the review placed it on a line of the PR's diff *)
   }
