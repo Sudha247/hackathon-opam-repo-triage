@@ -1635,6 +1635,60 @@ let test_broken_image_of_the_log () =
          else None)
        (suggest_logs ~max:1 ~log ~cached:[] jobs))
 
+let test_culprit_precedence () =
+  (* The failing dependency of a job: the package whose step failed in its
+     log first (the CI's reason names only the first of the failed
+     packages), else the one the CI's reason names. The same for the
+     experimental-only entries and the other patterns. *)
+  let result j failing =
+    let r = d [ ("failing", s failing); ("note", s "Unrecognised error.") ] in
+    r.unexplained <- true;
+    r.key <- Some (Ci.failure_key j);
+    r.jobs <- Some [ j.variant ];
+    r
+  in
+  let errors js earlier =
+    List.map
+      (fun r -> Suggestion.str r.error)
+      (Matrix.matrix_rules
+         (js @ [ job ~category:"passed" "day10,debian-13,x86_64,5.3,x.1" ])
+         earlier None [])
+  in
+  let dep = job ~category:"dependency" ~reason:"dep.1 dep2.1 failed:" in
+  let cygwin = dep "day10,cygwin,x86_64,5.3,x.1" in
+  check_strs "the log's"
+    [
+      "Fails only on Windows (cygwin); the failure is in the dependency \
+       dep2.1: dep.1 dep2.1 failed:";
+    ]
+    (errors [ cygwin ] [ result cygwin "dep2.1" ]);
+  let macos =
+    dep ~experimental:true "macos,macos-homebrew-ocaml-5.3-arm64,x.1"
+  in
+  check_strs "the CI's, when the log names the package"
+    [
+      "Fails only on macOS (macos-homebrew), an experimental platform; the \
+       failure is in the dependency dep.1";
+    ]
+    (let r = result macos "x.1" in
+     r.key_line <- Some "error: dep.1 is broken";
+     errors [ macos ] [ r ]);
+  (* Not the package itself, which day10's reason names on its own job
+     ("conf-a.1 failed:" on conf-a.1's): a conf package's check failing, a
+     property of the platform. *)
+  let conf =
+    job ~experimental:true ~category:"dependency" ~reason:"conf-a.1 failed:"
+      "macos,macos-homebrew-ocaml-5.3-arm64,conf-a.1"
+  in
+  check_strs "its own failure"
+    [ "Fails only on macOS (macos-homebrew), an experimental platform/high" ]
+    (List.map
+       (fun r ->
+         Suggestion.str r.error ^ "/" ^ Suggestion.str_field r.confidence)
+       (Matrix.matrix_rules
+          [ conf; job ~category:"passed" "day10,debian-13,x86_64,5.3,conf-a.1" ]
+          [] None []))
+
 let test_compiler_option () =
   (* A job that fails only on a compiler-option variant and passes on the
      plain compiler of that version (#31312: nx on no-flat-float-array;
@@ -4547,6 +4601,7 @@ let () =
           p "builder_specific_keys" test_builder_specific_keys;
           p "ci_failure_of_a_dependency" test_ci_failure_of_a_dependency;
           p "broken_image_of_the_log" test_broken_image_of_the_log;
+          p "culprit_precedence" test_culprit_precedence;
           p "compiler_option" test_compiler_option;
           p "compiler_option_versions" test_compiler_option_versions;
           p "pattern_after_a_change_from_the_log"

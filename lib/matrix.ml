@@ -342,6 +342,21 @@ let code_error_rules : Rule.t list =
    compilation of … failed". *)
 let error_line_re = Rx.v {|\berror(\[E\d+\])?:|\bError:|fatal error|}
 
+(* The dependency through which job [j] of package [pkg] fails: the package
+   whose step failed in its log ([fin]: the log names the failure itself;
+   the CI's reason for a dependency failure names only the first of the
+   failed packages, in its own order), else the one the CI's reason names.
+   None when it is [pkg] itself. *)
+let job_culprit ~fin pkg j =
+  let other d =
+    if d <> "" && fst (split_pkg d) <> fst (split_pkg pkg) then Some d else None
+  in
+  match Option.bind (fin j) other with
+  | Some d -> Some d
+  | None ->
+      if j.category = Dependency then Option.bind (failing_dep j.reason) other
+      else None
+
 (* A result that says why its job fails: a rule's diagnosis of the log. Not
    a failure of the CI (Transient, Ci_failure) or of the tool (Rule_error),
    nor a failure no rule explains (unexplained, for the LLM). *)
@@ -386,19 +401,7 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
   let covered j =
     from_log j || List.exists (fun r -> r.Suggestion.keep) (results_of j)
   in
-  (* the failing dependency: the log's package first (the CI's reason for a
-     dependency failure names the first of the failed packages) *)
-  let culprit j =
-    match fin j with
-    | Some d when d <> "" ->
-        if fst (split_pkg d) <> fst (split_pkg pkg) then Some d else None
-    | _ -> (
-        match
-          if j.category = Dependency then failing_dep j.reason else None
-        with
-        | Some x when x <> "" -> Some x
-        | _ -> None)
-  in
+  let culprit = job_culprit ~fin pkg in
   (* a key whose read log has no rule's diagnosis, no error line and no conf
      package failing: the cause is not known, and that job's own entry
      (marked experimental) stays, for the LLM as before *)
@@ -435,6 +438,23 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
     let on_keys r = List.memq r theirs in
     let evidence = List.find_opt (fun r -> diagnosed r && on_keys r) earlier in
     let read = List.exists on_keys earlier in
+    (* the conf packages failing: those named, and the package itself when
+       the CI's reason of its unread job names it (day10's "conf-gtk4.3
+       failed:" on conf-gtk4.3's own job, #31054) *)
+    let conf =
+      named
+      @
+      if
+        List.exists
+          (fun j ->
+            fin j = None
+            && j.category = Dependency
+            && Option.map (fun d -> fst (split_pkg d)) (failing_dep j.reason)
+               = Some (fst (split_pkg pkg)))
+          jobs
+      then [ pkg ]
+      else []
+    in
     (* What the logs on those keys say: a property of the platform (a rule's
        missing tool, header, library, depext or system package, or a conf
        package's check failing: #31316's conf-postgresql and conf-mariadb on
@@ -455,11 +475,11 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
                  | _ -> pkg);
                ])
       | _
-        when named <> []
+        when conf <> []
              && List.for_all
                   (fun p -> String.starts_with ~prefix:"conf-" p)
-                  named ->
-          `Platform (names named)
+                  conf ->
+          `Platform (names conf)
       | Some r when Titles.has_rule code_error_rules r -> `Code None
       | _ -> (
           match
@@ -683,24 +703,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
       if fails <> [] then begin
         (* Who has to change: a failing dependency (named by CI, or found in
            the log's ERROR block), or the package itself. *)
-        let named =
-          Util.dedup
-            (List.map
-               (fun j ->
-                 let d =
-                   if j.category = Dependency then failing_dep j.reason
-                   else None
-                 in
-                 let d =
-                   match d with Some x when x <> "" -> Some x | _ -> fin j
-                 in
-                 match d with
-                 | Some d
-                   when d <> "" && fst (split_pkg d) <> fst (split_pkg pkg) ->
-                     Some d
-                 | _ -> None)
-               fails)
-        in
+        let named = Util.dedup (List.map (job_culprit ~fin pkg) fails) in
         let culprit = match named with [ Some d ] -> Some d | _ -> None in
         let owner = Option.value ~default:pkg culprit in
         let tests_only =
