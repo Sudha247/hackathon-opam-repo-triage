@@ -1247,6 +1247,46 @@ let test_experimental_only_read_cause () =
   check_true "the cause not known"
     (List.exists (fun n -> Util.contains n "not known") notes)
 
+let test_experimental_only_not_diagnosed () =
+  (* A failure only on macOS through dep.1, unread; the same failure key on
+     day10's fedora-45 is a CI failure (its image), another group: its log
+     says nothing about macOS's failure. *)
+  let dep = job ~category:"dependency" ~reason:"dep.1 failed:" in
+  let macos = dep ~experimental:true "macos,macos-homebrew-ocaml-5.3-arm64,x.1"
+  and fedora = dep "day10,fedora-45,x86_64,5.3,x.1" in
+  let ci =
+    d
+      [
+        ("failing", s "x.1");
+        ("rule", s "ci-failure");
+        ("error", s "The build container did not start");
+      ]
+  in
+  ci.key <- Some (Ci.failure_key fedora);
+  ci.jobs <- Some [ fedora.variant ];
+  (* Nor does the tool's failure on a log (Rule_error, kept beside the
+     patterns) explain a failure only with a compiler option. *)
+  let flambda = job "extras,ocaml-5.5-flambda,x.1" in
+  let crash = Checks.rule_error flambda Not_found [ flambda.variant ] in
+  check_true "compiler-option after a rule error"
+    (List.exists
+       (fun r -> r.rule = Some Rule.Compiler_option)
+       (Matrix.matrix_rules
+          [ flambda; job ~category:"passed" "compilers,5.5,x.1" ]
+          [ crash ] None []));
+  match
+    List.filter
+      (fun r -> r.rule = Some Rule.Experimental_only)
+      (Matrix.matrix_rules
+         [ macos; job ~category:"passed" "day10,debian-13,x86_64,5.3,x.1" ]
+         [ ci ] None [])
+  with
+  | [ r ] ->
+      check_not_in ~msg:"no CI failure" "container" (Suggestion.str r.note);
+      check_in ~msg:"not read" "No log of these jobs was read"
+        (Suggestion.str r.note)
+  | l -> Alcotest.failf "%d entries" (List.length l)
+
 let test_unknown_outcome () =
   (* A job the CI failed is neither a pass nor a failure: "fails only on
      Windows" needs a real pass on its platform (#28291: fedora-45's image
@@ -4419,6 +4459,8 @@ let () =
           p "experimental_only_cause" test_experimental_only_cause;
           p "experimental_only_causes" test_experimental_only_causes;
           p "experimental_only_read_cause" test_experimental_only_read_cause;
+          p "experimental_only_not_diagnosed"
+            test_experimental_only_not_diagnosed;
           p "split_ci_failure" test_split_ci_failure;
           p "split_explained" test_split_explained;
           p "unread_on_a_broken_image" test_unread_on_a_broken_image;

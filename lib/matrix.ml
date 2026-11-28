@@ -342,6 +342,14 @@ let code_error_rules : Rule.t list =
    compilation of … failed". *)
 let error_line_re = Rx.v {|\berror(\[E\d+\])?:|\bError:|fatal error|}
 
+(* A result that says why its job fails: a rule's diagnosis of the log. Not
+   a failure of the CI (Transient, Ci_failure) or of the tool (Rule_error),
+   nor a failure no rule explains (unexplained, for the LLM). *)
+let diagnosed (r : Suggestion.t) =
+  match r.rule with
+  | None | Some (Rule_error | Transient | Ci_failure | Unrecognised) -> false
+  | Some _ -> not r.unexplained
+
 let os_words = function
   | "macos" -> "macOS"
   | "freebsd" -> "FreeBSD"
@@ -399,7 +407,7 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
     rs <> []
     && List.for_all
          (fun r ->
-           (r.Suggestion.rule = None || r.rule = Some Rule.Unrecognised)
+           (not (diagnosed r))
            &&
            match r.key_line with
            | Some l -> not (Rx.test error_line_re l)
@@ -425,13 +433,7 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
     (* the results of the logs of these jobs, in their order *)
     let theirs = List.concat_map results_of jobs in
     let on_keys r = List.memq r theirs in
-    let evidence =
-      List.find_opt
-        (fun r ->
-          r.Suggestion.rule <> None && on_keys r
-          && r.rule <> Some Rule.Unrecognised)
-        earlier
-    in
+    let evidence = List.find_opt (fun r -> diagnosed r && on_keys r) earlier in
     let read = List.exists on_keys earlier in
     (* What the logs on those keys say: a property of the platform (a rule's
        missing tool, header, library, depext or system package, or a conf
@@ -614,10 +616,17 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
 (* The results of the logs about job [j]: those of its failure key that list
    it (a key split by OS has one result per OS: see Suggest.os_splits; so has
    a dependency failure, one per distribution), else all of its key's (a job
-   whose group was not analysed). *)
+   whose group was not analysed). Not a failure of the CI: it says nothing
+   about the package, and its own jobs are left out of the patterns. *)
 let results_of earlier j =
   let k = failure_key j in
-  let on_key = List.filter (fun r -> r.Suggestion.key = Some k) earlier in
+  let on_key =
+    List.filter
+      (fun r ->
+        r.Suggestion.key = Some k
+        && not (Titles.has_rule [ Transient; Ci_failure ] r))
+      earlier
+  in
   match
     List.filter (fun r -> List.mem j.variant (Checks.jobs_or_variant r)) on_key
   with
@@ -818,9 +827,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
            its failed jobs are on such variants (#31312: nx's tests are
            killed by SIGSEGV on no-flat-float-array, and fail differently on
            ppc64, riscv64 and FreeBSD under the same CI reason). *)
-        let explained_in_log j =
-          List.exists (fun r -> r.Suggestion.rule <> None) (results_of j)
-        in
+        let explained_in_log j = List.exists diagnosed (results_of j) in
         let option_fails =
           List.filter_map
             (fun j ->
