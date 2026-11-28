@@ -793,8 +793,8 @@ let error_markers =
   List.map Rx.v
     [
       {|\b(?:Error|error|Fatal error|fatal error):|};
-      {|\bkilled by SIG[A-Z]+\b|};
-      {|\btimed out after \d|};
+      Ci.killed_by_signal;
+      Ci.timed_out;
       {|^FAIL\b|};
       {|\bError\b|\b[Ee]xception\b|};
       {|\bfailed\b|not found|No such file|Read-only|cannot|};
@@ -873,16 +873,19 @@ let exn_name e =
 
 let check_verify_that_re = Rx.v {|^(Check|Verify)( that)?:?\s*|}
 
-(* The texts of the logs, each read once. *)
-let log_texts cache_dir =
+(* The texts of the logs, each read once ([known]: those read already). *)
+let log_texts ?(known = fun _ -> None) cache_dir =
   let texts = Hashtbl.create 16 in
   fun url ->
     match Hashtbl.find_opt texts url with
     | Some t -> t
     | None ->
         let t =
-          try Ok (!log_text_hook (!fetch_hook url cache_dir))
-          with e -> Error e
+          match known url with
+          | Some t -> Ok t
+          | None -> (
+              try Ok (!log_text_hook (!fetch_hook url cache_dir))
+              with e -> Error e)
         in
         Hashtbl.replace texts url t;
         t
@@ -902,15 +905,17 @@ let llm_sigs ~text_of todo =
       (r, llm_sig ?key_line r))
     todo
 
-let llm_questions results data cache_dir =
-  let sigs = llm_sigs ~text_of:(log_texts cache_dir) (llm_todo results data) in
+let llm_questions ?known results data cache_dir =
+  let sigs =
+    llm_sigs ~text_of:(log_texts ?known cache_dir) (llm_todo results data)
+  in
   List.length (Util.dedup (List.map snd sigs))
 
-let apply_llm (results : Suggestion.t list) (data : Ci.data) src cache_dir
-    pr_packages limit model dry_run =
+let apply_llm ?known (results : Suggestion.t list) (data : Ci.data) src
+    cache_dir pr_packages limit model dry_run =
   let job_of v = List.find (fun (j : Ci.job) -> j.variant = v) data.jobs in
   let todo = llm_todo results data in
-  let text_of = log_texts cache_dir in
+  let text_of = log_texts ?known cache_dir in
   let sigs = llm_sigs ~text_of todo in
   let sig_of r = List.assq r sigs in
   let seen = Hashtbl.create 16

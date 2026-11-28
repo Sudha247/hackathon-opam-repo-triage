@@ -66,10 +66,6 @@ val pkgconf_on_windows : on:string -> pkg:string -> excluded:string -> string
 (** The advice when [pkg] finds no `pkg-config` on [on] (cygwin): run `pkgconf`
     on Windows, or exclude [excluded]. *)
 
-val error_line_re : Rx.t
-(** A compiler's or a build's error line ("error:", "error[E0308]:", "Error:",
-    "fatal error"), not opam's "[ERROR] The compilation of … failed". *)
-
 val collapse_systemic : ?threshold:int -> Suggestion.t list -> Suggestion.t list
 (** The same matrix pattern on many packages (at least [threshold], 5 by
     default) is one cause (the PR, a shared dependency or the CI environment),

@@ -91,13 +91,18 @@ let log_day_re = Rx.v ~flags:[ Rx.M ] {|^(\d{4}-\d\d-\d\d) \d\d:\d\d|}
 let path_dirs_re = Rx.v {|(?:/[^/\s'"`]+)+/|}
 let digits_re = Rx.v {|\d+|}
 
+(* [s] with the platform names [plats] replaced by "{P}", anywhere (as a
+   substring; Checks.replace_names replaces whole words, for the texts it
+   merges). *)
+let template plats s =
+  List.fold_left
+    (fun s p -> if p = "" then s else Util.replace s p "{P}")
+    s plats
+
 let diagnosis j text (r : Suggestion.t) =
   let d = job_dims j in
-  let plats =
-    List.filter (fun p -> p <> "") [ Option.value ~default:"" d.distro; d.os ]
-  in
   let norm s =
-    List.fold_left (fun s p -> Util.replace s p "{P}") (Suggestion.str s) plats
+    template [ Option.value ~default:"" d.distro; d.os ] (Suggestion.str s)
   in
   ( r.rule,
     Suggestion.get r.failing,
@@ -173,10 +178,14 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
   let jobs_by_variant = Hashtbl.create 64 in
   List.iter (fun x -> Hashtbl.replace jobs_by_variant x.variant x) data.jobs;
   let variants js = List.map (fun j -> j.variant) js in
+  (* the texts of the logs read, for the LLM's questions *)
+  let texts = Hashtbl.create 16 in
   let read j =
     match log_text (!fetch_hook j.url cache_dir) with
     | exception e -> Error e
-    | text -> Ok text
+    | text ->
+        Hashtbl.replace texts j.url text;
+        Ok text
   in
   (* The rules after the per-job ones: test output, bounds. *)
   let finish j text (r : Suggestion.t) =
@@ -190,7 +199,7 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
       r.key_line <-
         (match
            List.find_opt
-             (Rx.test Matrix.error_line_re)
+             (Rx.test Ci.compiler_error_re)
              (List.map String.trim info.error_lines)
          with
         | Some l ->
@@ -449,7 +458,9 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
       (* The prompt shows the job's results on the other platforms, which
         change as jobs finish: each analysis would pay again (the cache key
         is the prompt). Asked once CI has finished. *)
-      let n = Llm.llm_questions results data cache_dir in
+      let n =
+        Llm.llm_questions ~known:(Hashtbl.find_opt texts) results data cache_dir
+      in
       data.llm_unanswered <- Some n;
       if n > 0 then
         prerr_endline
@@ -458,8 +469,8 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
       data.sha <- Some sha;
       data.llm_unanswered <-
         Some
-          (Llm.apply_llm results data src cache_dir pr_packages l.limit l.model
-             l.dry_run);
+          (Llm.apply_llm ~known:(Hashtbl.find_opt texts) results data src
+             cache_dir pr_packages l.limit l.model l.dry_run);
       List.iter
         (fun r ->
           if r.rule = Some Llm then begin
@@ -535,11 +546,7 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
                    [ `String "advice"; failing; `String (Option.get r.advice) ]),
               None )
           else if Titles.has_rule per_package_rules r then
-            let t =
-              Util.replace (Suggestion.str r.note)
-                (match plat with Some p when p <> "" -> p | _ -> "\000")
-                "{P}"
-            in
+            let t = template (Option.to_list plat) (Suggestion.str r.note) in
             ( Some
                 (`List
                    [

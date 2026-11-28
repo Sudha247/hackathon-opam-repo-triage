@@ -949,6 +949,10 @@ let missing_tool_messages =
     ]
   @ [ Rx.v ~flags:[ Rx.M ] {|^\S*?([\w.+-]+): (?:command )?not found$|} ]
 
+(* A test past its time limit with the limit (Ci.timed_out, which marks the
+   line only), and a test runner's FAIL line with the test's name, among the
+   error lines (prefixed by "#" or "-"; Ci.failure_mark's are the raw lines of
+   an output block). *)
 let timed_out_re =
   Rx.v {|timed out after (\d+(?:\.\d+)?) ?(s|ms|seconds?|minutes?)\b|}
 

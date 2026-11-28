@@ -9,6 +9,7 @@
     cached (the key is the prompt). *)
 
 val apply_llm :
+  ?known:(string -> string option) ->
   Suggestion.t list ->
   Ci.data ->
   Sources.t ->
@@ -25,12 +26,18 @@ val apply_llm :
     later call may give: beyond [limit], a transient API error, or the LLM off
     (credentials refused, {!llm_breaker} failures in a row); not a log without
     an error, a refusal or an unusable answer: asking again would give the same.
-    With [dry_run], no call is made: the suggestions get the prompts instead. *)
+    With [dry_run], no call is made: the suggestions get the prompts instead.
+    [known]: the text of a log already read, by its URL (else it is fetched). *)
 
 val llm_todo : Suggestion.t list -> Ci.data -> Suggestion.t list
 (** The failures to ask the LLM about: those no rule explains. *)
 
-val llm_questions : Suggestion.t list -> Ci.data -> string -> int
+val llm_questions :
+  ?known:(string -> string option) ->
+  Suggestion.t list ->
+  Ci.data ->
+  string ->
+  int
 (** [llm_questions results data cache_dir]: how many distinct failures
     {!apply_llm} would ask the LLM about (their signatures, see {!llm_sig}, with
     the key error line of their logs). *)

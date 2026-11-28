@@ -563,11 +563,31 @@ let log_text page =
   then remove_day10_indent text
   else text
 
+(* The error lines of a log, as the patterns read them. Each reader has its
+   own because each reads other lines: [error_line] the raw lines of an
+   output block ("# " before each), [compiler_error_re] a key error line
+   (Matrix's experimental-only), Llm's error_markers the trimmed error lines
+   by strength, Rules' test_timeout the error lines with a test runner's
+   name and limit. What they share is below. *)
 let error_line = Rx.v {|^# ?(Error\b|.*\b(error|Error):)|}
+
+(* A compiler's or a build's error ("error:", "error[E0308]:", "Error:",
+   "fatal error"), not opam's "[ERROR] The compilation of … failed". *)
+let compiler_error_re = Rx.v {|\berror(\[E\d+\])?:|\bError:|fatal error|}
+
+(* A process killed by a signal; a test past its time limit. *)
+let killed_by_signal = {|\bkilled by SIG[A-Z]+\b|}
+let timed_out = {|\btimed out after \d|}
 
 let failure_mark =
   Rx.v
-    {|^# ?\s*FAIL\b|\bkilled by SIG[A-Z]+\b|\btimed out after \d|\bmake(?:\[\d+\])?: \*\*\* .*\bError \d+|}
+    (String.concat "|"
+       [
+         {|^# ?\s*FAIL\b|};
+         killed_by_signal;
+         timed_out;
+         {|\bmake(?:\[\d+\])?: \*\*\* .*\bError \d+|};
+       ])
 
 let env_output_file_re = Rx.v "# (env|output)-file"
 

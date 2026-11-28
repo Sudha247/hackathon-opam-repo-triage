@@ -151,6 +151,18 @@ val log_text : string -> string
 (** The text of a job's log page. day10 logs are made to read like classic ones
     (without the indentation day10 adds to opam's output). *)
 
+val compiler_error_re : Rx.t
+(** A compiler's or a build's error line ("error:", "error[E0308]:", "Error:",
+    "fatal error"), not opam's "[ERROR] The compilation of … failed". *)
+
+val killed_by_signal : string
+(** The regular expression of a process killed by a signal ("killed by
+    SIGSEGV"). *)
+
+val timed_out : string
+(** The regular expression of a test past its time limit ("timed out after
+    60s"). *)
+
 val failure_mark : Rx.t
 (** A line of a log that marks a failure without the word "error": a test
     runner's [FAIL], a process killed by a signal, a test that timed out, make's

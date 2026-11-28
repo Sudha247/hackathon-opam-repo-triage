@@ -23,7 +23,7 @@ let error_compilation_installation_re =
 
 let note_error_processing_re = Rx.v {|\[(NOTE|ERROR)\]|Processing:|}
 
-let log_info ?marks text =
+let parse ?marks text =
   let installed = Odict.create () in
   let lines = Util.splitlines text in
   List.iter
@@ -131,3 +131,15 @@ let dependency_line_re = Rx.v ~flags:[ Rx.M ] {|^\s*"([\w+-]+)"|}
 let direct_deps opam_text =
   Rx.findall dependency_line_re
     (depends_block (Option.value ~default:"" opam_text))
+
+(* The rules, Suggest and Llm each read the facts of the log they are given:
+   the last ones read are kept, per text (the same string) and [marks]. *)
+let last : (string * bool * info) list ref = ref []
+
+let log_info ?(marks = false) text =
+  match List.find_opt (fun (t, m, _) -> t == text && m = marks) !last with
+  | Some (_, _, i) -> i
+  | None ->
+      let i = parse ~marks text in
+      last := (text, marks, i) :: List.filteri (fun k _ -> k < 3) !last;
+      i

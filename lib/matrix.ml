@@ -357,11 +357,6 @@ let code_error_rules : Rule.t list =
     Test_output_ocaml;
   ]
 
-(* A log's key error line that is a compiler's or a build's error ("error:",
-   "error[E0308]:", "Error:", "fatal error"), not opam's "[ERROR] The
-   compilation of … failed". *)
-let error_line_re = Rx.v {|\berror(\[E\d+\])?:|\bError:|fatal error|}
-
 (* What the logs say about a job: [earlier] are the results of the logs
    read (Suggest's), each with its failure key ([key]) and jobs; the
    patterns read them only through the functions below. *)
@@ -435,7 +430,7 @@ let log_silent earlier j =
          (not (diagnosed r))
          &&
          match r.key_line with
-         | Some l -> not (Rx.test error_line_re l)
+         | Some l -> not (Rx.test compiler_error_re l)
          | None -> true)
        rs
 
@@ -566,7 +561,7 @@ let experimental_only ~earlier ~group_unknown ~pkg ~kind ~revdep ~target js out
             List.find_map
               (fun r ->
                 match r.Suggestion.key_line with
-                | Some l when Rx.test error_line_re l -> Some l
+                | Some l when Rx.test compiler_error_re l -> Some l
                 | _ -> None)
               logs
           with

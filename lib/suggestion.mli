@@ -152,7 +152,7 @@ module T : sig
             has (a broken image: see ci_failure in rules.ml) *)
     mutable key_line : string option;
         (** for an experimental job's log: its first compiler's or build's error
-            line ({!Matrix.error_line_re}), else its key error line
+            line ({!Ci.compiler_error_re}), else its key error line
             ({!Llm.key_error_line}); what {!Matrix} tells an error in the code
             by (experimental-only) *)
     mutable placed : bool;
