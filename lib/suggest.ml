@@ -349,20 +349,27 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
     Matrix.collapse_systemic
       (Matrix.matrix_rules ~unknown ~unsure ~run jobs results match_ pr_packages)
   in
-  (* A matrix suggestion explains the per-job failures that had no rule. *)
+  (* A matrix suggestion explains the per-job failures that had no rule: those
+     of its keys, and the jobs it lists (builder-specific lists day10's
+     failures of a key that fails elsewhere too, and claims only the keys
+     whose failures are all day10's). *)
   let explained = List.concat_map (fun m -> m.Suggestion.keys) matrix in
+  let matrix_jobs = List.concat_map Checks.jobs_or_variant matrix in
+  let listed vs = List.for_all (fun v -> List.mem v matrix_jobs) vs in
   (* Distinct failures beyond [max_logs] that no matrix suggestion covers:
      nothing says why they fail (the JSON output and the page say how many). *)
   data.unanalysed <-
     List.length
       (List.filter
          (fun js ->
-           List.exists (fun j -> not (List.mem (failure_key j) explained)) js)
+           List.exists
+             (fun j ->
+               not (List.mem (failure_key j) explained || listed [ j.variant ]))
+             js)
          dropped);
   (* The results of a group split by OS: explained when the matrix
      suggestions list each of their jobs (not those it leaves out:
      experimental macOS jobs, #30296). *)
-  let matrix_jobs = List.concat_map Checks.jobs_or_variant matrix in
   let results =
     List.filter
       (fun r ->
@@ -370,10 +377,9 @@ let suggest sha (data : data) src cache_dir max_logs match_ llm =
         || not
              ((match r.key with
                 | Some k when List.mem k !split_keys ->
-                    List.for_all
-                      (fun v -> List.mem v matrix_jobs)
-                      (Checks.jobs_or_variant r)
-                | Some k -> List.mem k explained
+                    listed (Checks.jobs_or_variant r)
+                | Some k ->
+                    List.mem k explained || listed (Checks.jobs_or_variant r)
                 | None -> false)
              && (not (Suggestion.is_set r.Suggestion.new_))
              && Suggestion.list r.candidates = []))

@@ -1451,6 +1451,33 @@ let test_split_culprit () =
          else None)
        rs)
 
+let test_builder_specific_keys () =
+  (* One failure key on day10's debian-13, which passes on the main builder
+     (builder-specific), and on the main builder's alpine-3.24, where day10
+     passes: the latter is a real failure, which the log read (the main
+     builder's, sorted first) explains; builder-specific does not claim the
+     key, so that result stays. *)
+  let alpine = job "distributions,alpine-3.24-ocaml-5.5,x.1" in
+  let jobs =
+    [
+      job "day10,debian-13,x86_64,5.5,x.1";
+      job ~category:"passed" "compilers,5.5,x.1";
+      alpine;
+      job ~category:"passed" "day10,alpine-3.24,x86_64,5.5,x.1";
+    ]
+  in
+  let log _ =
+    "2026-11-20 10:00.00: Job started\n\
+     [ERROR] The compilation of x.1 failed at \"make\"."
+  in
+  let rs = suggest_logs ~log ~cached:[] jobs in
+  check_true "builder-specific"
+    (List.exists (fun r -> r.rule = Some Rule.Builder_specific) rs);
+  check_true "alpine's failure listed"
+    (List.exists
+       (fun r -> List.mem alpine.variant (Checks.jobs_or_variant r))
+       rs)
+
 let test_compiler_option () =
   (* A job that fails only on a compiler-option variant and passes on the
      plain compiler of that version (#31312: nx on no-flat-float-array;
@@ -4334,6 +4361,7 @@ let () =
           p "split_explained" test_split_explained;
           p "unread_on_a_broken_image" test_unread_on_a_broken_image;
           p "split_culprit" test_split_culprit;
+          p "builder_specific_keys" test_builder_specific_keys;
           p "compiler_option" test_compiler_option;
           p "pattern_after_a_change_from_the_log"
             test_pattern_after_a_change_from_the_log;

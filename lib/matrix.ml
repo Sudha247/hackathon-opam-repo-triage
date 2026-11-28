@@ -774,7 +774,17 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
                          "high"
                        else "medium");
                     `Note note;
-                    `Keys (keys_of tj);
+                    (* the keys whose failed jobs are all day10's here:
+                       another failure of a key (on the main builder, on
+                       another distribution) is the package's, and the
+                       result of its log stays *)
+                    `Keys
+                      (List.filter
+                         (fun k ->
+                           List.for_all
+                             (fun j -> failure_key j <> k || List.memq j tj)
+                             fails)
+                         (Util.dedup (keys_of tj)));
                     `Jobs (variants tj);
                   ])
               :: !out;
