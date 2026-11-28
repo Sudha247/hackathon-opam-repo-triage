@@ -362,7 +362,8 @@ let os_words = function
    matrix explains are dropped). Its place follows the cause: a property of
    the platform, nothing to fix (accepting the failure there is the
    alternative); an error in the code, upstream (medium confidence); not
-   known, nothing to fix with medium confidence. *)
+   known, nothing to fix with medium confidence. One entry per kind of
+   cause: the failures of a group may have different ones. *)
 let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
     ~revdep ~target ~earlier js out =
   let failed j = List.mem j.category failing_cats in
@@ -418,11 +419,11 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
         && not (unknown_read j))
       js
   in
-  let keys = Util.dedup (keys_of only) in
-  if only <> [] && real_passes js <> [] then begin
-    let named = Util.dedup (List.filter_map culprit only) in
+  (* What the logs of [jobs] say, and the dependencies they name. *)
+  let cause_of jobs =
+    let named = Util.dedup (List.filter_map culprit jobs) in
     (* the results of the logs of these jobs, in their order *)
-    let theirs = List.concat_map results_of only in
+    let theirs = List.concat_map results_of jobs in
     let on_keys r = List.memq r theirs in
     let evidence =
       List.find_opt
@@ -432,29 +433,6 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
         earlier
     in
     let read = List.exists on_keys earlier in
-    let dims = List.map job_dims only in
-    let distros =
-      sorted_strings
-        (List.map
-           (fun d -> match d.distro with Some s when s <> "" -> s | _ -> d.os)
-           dims)
-    in
-    let oses = sorted_strings (List.map (fun d -> os_words d.os) dims) in
-    let tests_only =
-      kind = Kind.Tests
-      || List.for_all (fun j -> j.category = Category.Build_or_test) only
-    in
-    let label =
-      Printf.sprintf "%s [%s%s]" pkg (Kind.to_string kind)
-        (match revdep with
-        | Some r when r <> "" -> ", revdep of " ^ target
-        | _ -> "")
-    in
-    let failing =
-      match named with
-      | [] -> pkg
-      | l -> String.concat ", " (List.sort_uniq compare l)
-    in
     (* What the logs on those keys say: a property of the platform (a rule's
        missing tool, header, library, depext or system package, or a conf
        package's check failing: #31316's conf-postgresql and conf-mariadb on
@@ -493,6 +471,38 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
           | Some l -> `Code (Some l)
           | None -> `Unknown)
     in
+    (named, evidence, read, cause)
+  in
+  (* One entry per kind of cause, each with its jobs: the place of a
+     failure follows its own log's cause (a header macOS lacks does not make
+     FreeBSD's error in the code nothing to fix). A failure key, or a part
+     of it split by OS (one result per OS), has one cause. *)
+  let entry only =
+    let keys = Util.dedup (keys_of only) in
+    let named, evidence, read, cause = cause_of only in
+    let dims = List.map job_dims only in
+    let distros =
+      sorted_strings
+        (List.map
+           (fun d -> match d.distro with Some s when s <> "" -> s | _ -> d.os)
+           dims)
+    in
+    let oses = sorted_strings (List.map (fun d -> os_words d.os) dims) in
+    let tests_only =
+      kind = Kind.Tests
+      || List.for_all (fun j -> j.category = Category.Build_or_test) only
+    in
+    let label =
+      Printf.sprintf "%s [%s%s]" pkg (Kind.to_string kind)
+        (match revdep with
+        | Some r when r <> "" -> ", revdep of " ^ target
+        | _ -> "")
+    in
+    let failing =
+      match named with
+      | [] -> pkg
+      | l -> String.concat ", " (List.sort_uniq compare l)
+    in
     let alternative =
       match cause with
       | `Platform owners ->
@@ -528,7 +538,9 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
             " Its log shows an error in the build, for upstream to fix: `%s`."
             (Util.prefix_chars l 200)
       | `Code None -> " An error in the code, for upstream to fix."
-      | `Unknown when read -> "" (* a rule's diagnosis, above *)
+      | `Unknown when evidence <> None -> "" (* a rule's diagnosis, above *)
+      | `Unknown when read ->
+          " The logs read do not show it: the cause is not known."
       | `Unknown -> " No log of these jobs was read: the cause is not known."
       | `Platform _ -> ""
     in
@@ -569,6 +581,34 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
           ]
         @ alternative)
       :: !out
+  in
+  let kind_of c =
+    match c with `Platform _ -> 0 | `Code _ -> 1 | `Unknown -> 2
+  in
+  if only <> [] && real_passes js <> [] then begin
+    (* the jobs of one failure key and the same results *)
+    let unit_of j =
+      let k = failure_key j and rs = results_of j in
+      List.filter
+        (fun j' ->
+          failure_key j' = k
+          &&
+          let rs' = results_of j' in
+          List.length rs' = List.length rs && List.for_all2 ( == ) rs' rs)
+        only
+    in
+    let kind j =
+      let _, _, _, c = cause_of (unit_of j) in
+      kind_of c
+    in
+    let kinds = List.map (fun j -> (j, kind j)) only in
+    List.iter
+      (fun k ->
+        entry
+          (List.filter_map
+             (fun (j, k') -> if k = k' then Some j else None)
+             kinds))
+      (Util.dedup (List.map snd kinds))
   end
 
 (* The results of the logs about job [j]: those of its failure key that list

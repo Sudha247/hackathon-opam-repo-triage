@@ -1161,6 +1161,92 @@ let test_experimental_only_cause () =
       check_true "collapsed: note" (Util.contains n "1 of the 5 packages")
   | l -> Alcotest.failf "collapsed: %d entries" (List.length l)
 
+let test_experimental_only_causes () =
+  (* Two failures only on experimental platforms in one group: macOS lacks a
+     header (a property of the platform: nothing to fix, accepting the
+     failure there is the alternative), FreeBSD's log shows an error in the
+     code (upstream's). Each its entry: the macOS one does not make
+     FreeBSD's nothing to fix, nor accept FreeBSD's failure. *)
+  let linux = job ~category:"passed" "day10,debian-13,x86_64,5.3,x.1" in
+  let macos =
+    job ~experimental:true ~reason:"The compilation of x failed at cc"
+      "macos,macos-homebrew-ocaml-5.3-arm64,x.1"
+  and freebsd =
+    job ~experimental:true ~reason:"The compilation of x failed at make"
+      "freebsd,freebsd-14.2-ocaml-5.3-amd64,x.1"
+  in
+  let result j rule error =
+    let r = d [ ("failing", s "x.1"); ("rule", s rule); ("error", s error) ] in
+    r.key <- Some (Ci.failure_key j);
+    r.jobs <- Some [ j.variant ];
+    r
+  in
+  let rs =
+    List.filter
+      (fun r -> r.rule = Some Rule.Experimental_only)
+      (Matrix.matrix_rules [ macos; freebsd; linux ]
+         [
+           result macos "missing-header" "x.h: No such file or directory";
+           result freebsd "link-error" "undefined reference to `foo'";
+         ]
+         None [])
+  in
+  let entries =
+    List.map
+      (fun r ->
+        ( Suggestion.list r.Suggestion.jobs,
+          Where_kind.to_string (Where.where_kind r),
+          Suggestion.str_field r.confidence,
+          Suggestion.str r.alternative ))
+      rs
+  in
+  (* FreeBSD's log is quoted: its own result is dropped *)
+  check_true "FreeBSD's log"
+    (List.exists
+       (fun r -> Util.contains (Suggestion.str r.note) "undefined reference")
+       rs);
+  Alcotest.(
+    check (list (pair (list string) (pair string (pair string string)))))
+    "one entry per cause"
+    [
+      ( [ macos.variant ],
+        ( "none",
+          ( "high",
+            {|x-ci-accept-failures: ["macos-homebrew"]   (in x, if it cannot support macOS)|}
+          ) ) );
+      ([ freebsd.variant ], ("upstream", ("medium", "")));
+    ]
+    (List.map (fun (j, w, c, a) -> (j, (w, (c, a)))) entries)
+
+let test_experimental_only_read_cause () =
+  (* A read log that names a conf package (whose check fails: a property of
+     the platform), and an unread failure through another dependency: the
+     cause of the latter is not known, and the note says so. *)
+  let linux v =
+    job ~category:"passed" (Printf.sprintf "day10,debian-13,x86_64,5.3,%s" v)
+  in
+  let conf = job ~experimental:true "macos,macos-homebrew-ocaml-5.3-arm64,x.1"
+  and dep =
+    job ~experimental:true ~category:"dependency" ~reason:"dy.1 failed:"
+      "freebsd,freebsd-14.2-ocaml-5.3-amd64,x.1"
+  in
+  let read =
+    d [ ("failing", s "conf-a.1"); ("note", s "Unrecognised error.") ]
+  in
+  read.unexplained <- true;
+  read.key <- Some (Ci.failure_key conf);
+  read.jobs <- Some [ conf.variant ];
+  let notes =
+    List.filter_map
+      (fun r ->
+        if r.rule = Some Rule.Experimental_only then
+          Some (Suggestion.str r.note)
+        else None)
+      (Matrix.matrix_rules [ conf; dep; linux "x.1" ] [ read ] None [])
+  in
+  check_true "the cause not known"
+    (List.exists (fun n -> Util.contains n "not known") notes)
+
 let test_unknown_outcome () =
   (* A job the CI failed is neither a pass nor a failure: "fails only on
      Windows" needs a real pass on its platform (#28291: fedora-45's image
@@ -4242,6 +4328,8 @@ let () =
           p "unknown_outcome" test_unknown_outcome;
           p "experimental_only" test_experimental_only;
           p "experimental_only_cause" test_experimental_only_cause;
+          p "experimental_only_causes" test_experimental_only_causes;
+          p "experimental_only_read_cause" test_experimental_only_read_cause;
           p "split_ci_failure" test_split_ci_failure;
           p "split_explained" test_split_explained;
           p "unread_on_a_broken_image" test_unread_on_a_broken_image;
