@@ -958,6 +958,15 @@ let job_dims job =
   in
   { ocaml; os; distro; arch }
 
+(* The distribution of a platform, or its OS when it has none. *)
+let distro_or_os d = match d.distro with Some s when s <> "" -> s | _ -> d.os
+
+(* The opam field that accepts the failures on these platforms. *)
+let accept_failures plats =
+  "x-ci-accept-failures: ["
+  ^ String.concat " " (List.map (fun p -> "\"" ^ p ^ "\"") plats)
+  ^ "]"
+
 let number_re = Rx.v {|\d+|}
 
 let vkey v =

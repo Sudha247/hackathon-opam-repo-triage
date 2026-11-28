@@ -1195,7 +1195,7 @@ let relaxed_available_rules (data : data) sha base cache_dir
               (List.map
                  (fun j ->
                    let d = job_dims j in
-                   (match d.distro with Some s when s <> "" -> s | _ -> d.os)
+                   distro_or_os d
                    ^ if j.experimental then " (experimental)" else "")
                  failing)
           in
@@ -2146,12 +2146,8 @@ let accepted_elsewhere ?(max_versions = 3) (results : Suggestion.t list) src
               if m = None then
                 r.alternative <-
                   Some
-                    (Printf.sprintf
-                       "x-ci-accept-failures: [%s]   (as other versions of %s \
-                        do)"
-                       (String.concat " "
-                          (List.map (fun p -> "\"" ^ p ^ "\"") plats))
-                       name)
+                    (Printf.sprintf "%s   (as other versions of %s do)"
+                       (accept_failures plats) name)
             end
       end)
     results

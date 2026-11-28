@@ -1831,9 +1831,8 @@ let ci_failure src job text (info : info) pr_packages pr_sha =
     [
       `New
         (Some
-           (Printf.sprintf
-              {|x-ci-accept-failures: ["%s"]   (or correct the depext names for %s)|}
-              plat plat));
+           (Printf.sprintf "%s   (or correct the depext names for %s)"
+              (accept_failures [ plat ]) plat));
       `Confidence "medium";
       `Note
         "Either the depext name is wrong for this distribution, the package \
@@ -2891,9 +2890,7 @@ let suggest_for_job src job text pr_packages pr_sha : Suggestion.t =
       ]
   in
   if match job.platform with "day10" :: _ -> true | _ -> false then
-    out.distros <-
-      [ (match dd.distro with Some d when d <> "" -> d | _ -> dd.os) ]
-    (* see accepted_but_failing *);
+    out.distros <- [ distro_or_os dd ] (* see accepted_but_failing *);
   (match ci_failure src job text info pr_packages pr_sha with
   | Some fields -> Suggestion.update out fields
   | None -> (

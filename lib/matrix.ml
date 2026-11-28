@@ -24,25 +24,37 @@ let matrix_groups jobs match_ =
 
 let sorted_strings l = List.sort_uniq compare l
 
+(* The jobs the patterns count: not on an experimental platform, failed (a
+   build, test, dependency or solver failure) or passed. *)
+let real_fail j = (not j.experimental) && List.mem j.category failing_cats
+let real_pass j = (not j.experimental) && j.category = Category.passed
+let real_fails js = List.filter real_fail js
+let real_passes js = List.filter real_pass js
+
+(* A group's name in its suggestions: "pkg [kind]", "pkg [revdeps, revdep of
+   target]". *)
+let group_label ~pkg ~kind ~revdep ~target =
+  Printf.sprintf "%s [%s%s]" pkg (Kind.to_string kind)
+    (match revdep with
+    | Some r when r <> "" -> ", revdep of " ^ target
+    | _ -> "")
+
 (** Fails on every job of the older (or newer) OCaml versions, passes on the
     others -> ('>=' | '<', version, failing versions, passing versions). *)
 let compiler_matrix js =
   let per = Odict.create () in
   List.iter
     (fun j ->
-      if not (j.experimental || List.mem j.category neutral) then begin
-        let v = (job_dims j).ocaml in
-        let s =
-          if List.mem j.category failing_cats then Some "fail"
-          else if j.category = Category.passed then Some "pass"
-          else None
-        in
-        match (v, s) with
-        | Some v, Some s when v <> "" ->
-            let cur = Option.value ~default:[] (Odict.get per v) in
-            if not (List.mem s cur) then Odict.set per v (s :: cur)
-        | _ -> ()
-      end)
+      let s =
+        if real_fail j then Some "fail"
+        else if real_pass j then Some "pass"
+        else None
+      in
+      match ((job_dims j).ocaml, s) with
+      | Some v, Some s when v <> "" ->
+          let cur = Option.value ~default:[] (Odict.get per v) in
+          if not (List.mem s cur) then Odict.set per v (s :: cur)
+      | _ -> ())
     js;
   let kv = Odict.to_list per in
   if List.length kv < 2 || List.exists (fun (_, s) -> List.length s > 1) kv then
@@ -73,16 +85,7 @@ let compiler_matrix js =
 
 (** Fails only on Windows, one arch, or some distros -> (dimension, values). *)
 let platform_matrix js =
-  let fails =
-    List.filter
-      (fun j -> (not j.experimental) && List.mem j.category failing_cats)
-      js
-  in
-  let passes =
-    List.filter
-      (fun j -> (not j.experimental) && j.category = Category.passed)
-      js
-  in
+  let fails = real_fails js and passes = real_passes js in
   if fails = [] || passes = [] then None
   else begin
     let fd = List.map job_dims fails and pd = List.map job_dims passes in
@@ -210,26 +213,25 @@ let classic_twin passes j =
       (fun p -> (not (starts_day10 p)) && job_arch p = job_arch j)
       same
 
-let real_passes js =
-  List.filter (fun j -> (not j.experimental) && j.category = Category.passed) js
-
-let real_fails js =
-  List.filter
-    (fun j -> (not j.experimental) && List.mem j.category failing_cats)
-    js
+(* The day10 failures among [fails] whose distribution, architecture and
+   OCaml version pass on the main builder, with that pass. *)
+let day10_twins passes fails =
+  List.filter_map
+    (fun j ->
+      if starts_day10 j then
+        Option.map (fun t -> (j, t)) (classic_twin passes j)
+      else None)
+    fails
 
 let stale_twins ~run ~among jobs match_ =
   List.concat_map
     (fun (_, js) ->
-      let passes = real_passes js in
-      List.filter
-        (fun j ->
-          starts_day10 j && List.memq j among
-          &&
-          match classic_twin passes j with
-          | Some t -> twin_confidence (Some run) j t = None
-          | None -> false)
-        (real_fails js))
+      List.filter_map
+        (fun (j, t) ->
+          if List.memq j among && twin_confidence (Some run) j t = None then
+            Some j
+          else None)
+        (day10_twins (real_passes js) (real_fails js)))
     (matrix_groups jobs match_)
 
 (* A job the CI failed (a broken image, a crashed worker: see
@@ -503,23 +505,13 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
     let keys = Util.dedup (keys_of only) in
     let named, evidence, read, cause = cause_of only in
     let dims = List.map job_dims only in
-    let distros =
-      sorted_strings
-        (List.map
-           (fun d -> match d.distro with Some s when s <> "" -> s | _ -> d.os)
-           dims)
-    in
+    let distros = sorted_strings (List.map distro_or_os dims) in
     let oses = sorted_strings (List.map (fun d -> os_words d.os) dims) in
     let tests_only =
       kind = Kind.Tests
       || List.for_all (fun j -> j.category = Category.Build_or_test) only
     in
-    let label =
-      Printf.sprintf "%s [%s%s]" pkg (Kind.to_string kind)
-        (match revdep with
-        | Some r when r <> "" -> ", revdep of " ^ target
-        | _ -> "")
-    in
+    let label = group_label ~pkg ~kind ~revdep ~target in
     let failing =
       match named with
       | [] -> pkg
@@ -530,10 +522,8 @@ let experimental_only ~fin ~results_of ~from_log ~group_unknown ~pkg ~kind
       | `Platform owners ->
           [
             `Alternative
-              (Printf.sprintf
-                 "x-ci-accept-failures: [%s]   (in %s, if %s cannot support %s)"
-                 (String.concat " "
-                    (List.map (fun d -> "\"" ^ d ^ "\"") distros))
+              (Printf.sprintf "%s   (in %s, if %s cannot support %s)"
+                 (accept_failures distros)
                  (String.concat ", " owners)
                  (if List.length owners > 1 then "they" else "it")
                  (String.concat ", " oses));
@@ -701,11 +691,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
               (List.assoc_opt (target', revdep, kind) unknown)
            @ unsure_here)
          ~pkg ~kind ~revdep ~target sure out);
-      let fails =
-        List.filter
-          (fun j -> (not j.experimental) && List.mem j.category failing_cats)
-          js
-      in
+      let fails = real_fails js in
       if fails <> [] then begin
         (* Who has to change: a failing dependency (named by CI, or found in
            the log's ERROR block), or the package itself. *)
@@ -717,12 +703,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
           || List.for_all (fun j -> j.category = Category.Build_or_test) fails
         in
         let where = Where.pr_or_other owner (List.mem owner pr_packages) in
-        let label =
-          Printf.sprintf "%s [%s%s]" pkg (Kind.to_string kind)
-            (match revdep with
-            | Some r when r <> "" -> ", revdep of " ^ target
-            | _ -> "")
-        in
+        let label = group_label ~pkg ~kind ~revdep ~target in
         (* A day10 failure whose distribution, architecture and OCaml version
            pass on the classic builder is a problem of the day10 environment,
            not of the package: report it as such, and leave it out of the
@@ -730,12 +711,9 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
         let passes = real_passes js in
         let twins =
           List.filter_map
-            (fun j ->
-              if starts_day10 j then
-                Option.bind (classic_twin passes j) (fun t ->
-                    Option.map (fun c -> (j, c)) (twin_confidence run j t))
-              else None)
-            fails
+            (fun (j, t) ->
+              Option.map (fun c -> (j, c)) (twin_confidence run j t))
+            (day10_twins passes fails)
         in
         let js, fails =
           if twins <> [] then begin
@@ -1094,12 +1072,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
                                  "available: %s   (combined with any existing \
                                   `available`)"
                                  cond)
-                        | None ->
-                            Some
-                              ("x-ci-accept-failures: ["
-                              ^ String.concat " "
-                                  (List.map (fun d -> "\"" ^ d ^ "\"") vals)
-                              ^ "]"))
+                        | None -> Some (accept_failures vals))
                   in
                   let reason =
                     List.hd
@@ -1121,13 +1094,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
                   let distros =
                     if List.for_all starts_day10 fails then
                       sorted_strings
-                        (List.map
-                           (fun j ->
-                             let d = job_dims j in
-                             match d.distro with
-                             | Some s when s <> "" -> s
-                             | _ -> d.os)
-                           fails)
+                        (List.map (fun j -> distro_or_os (job_dims j)) fails)
                     else []
                   in
                   let error =

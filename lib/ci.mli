@@ -206,6 +206,13 @@ type dims = {
 
 val job_dims : job -> dims
 
+val distro_or_os : dims -> string
+(** The distribution of a platform, or its OS ([os]) when it has none. *)
+
+val accept_failures : string list -> string
+(** [x-ci-accept-failures: ["p1" "p2"]]: the opam field that accepts the
+    failures on these platforms (distributions or OSes). *)
+
 val classic_distro : string
 (** The distribution of the classic builder's [compilers] jobs (their image is
     [ocaml/opam:debian-13-ocaml-X]). *)
