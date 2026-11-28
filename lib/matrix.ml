@@ -844,7 +844,13 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
         List.iter
           (fun (opt, vjs) ->
             let ojs = List.map (fun (_, (_, j)) -> j) vjs
-            and v = fst (snd (List.hd vjs)) in
+            (* the OCaml versions it fails on (flambda on 4.14 and 5.5) *)
+            and v =
+              String.concat ", "
+                (List.sort_uniq
+                   (fun a b -> compare (vkey a, a) (vkey b, b))
+                   (List.map (fun (_, (v, _)) -> v) vjs))
+            in
             let keys =
               List.filter
                 (fun k ->

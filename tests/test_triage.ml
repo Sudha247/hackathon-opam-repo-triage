@@ -1698,6 +1698,29 @@ let test_compiler_option () =
        (fun r -> Option.fold ~none:"" ~some:Rule.to_string r.rule)
        (Matrix.collapse_systemic (Matrix.matrix_rules five [] None [])))
 
+let test_compiler_option_versions () =
+  (* flambda fails on OCaml 4.14 and 5.5, each passing on its plain
+     compiler: one suggestion that names both versions. *)
+  let j v = job ~category:"build-or-test" (v ^ ",x.1,tests") in
+  check_strs "both versions"
+    [
+      "Tests fail only with OCaml 4.14, 5.5 built with flambda \
+       (ocaml-option-flambda), pass on the plain OCaml 4.14, 5.5";
+    ]
+    (List.filter_map
+       (fun r ->
+         if r.rule = Some Rule.Compiler_option then
+           Some (Suggestion.str r.error)
+         else None)
+       (Matrix.matrix_rules
+          [
+            j "extras,ocaml-5.5-flambda";
+            j "extras,ocaml-4.14-flambda";
+            job ~category:"passed" "compilers,4.14,x.1,tests";
+            job ~category:"passed" "compilers,5.5,x.1,tests";
+          ]
+          [] None [ "x.1" ]))
+
 let test_pattern_after_a_change_from_the_log () =
   (* liquidsoap 2.4.6 (#30906): its tests fail on OCaml 5 with [Library
      "bytes" not found]; the log gives base-bytes, so no workaround from the
@@ -4525,6 +4548,7 @@ let () =
           p "ci_failure_of_a_dependency" test_ci_failure_of_a_dependency;
           p "broken_image_of_the_log" test_broken_image_of_the_log;
           p "compiler_option" test_compiler_option;
+          p "compiler_option_versions" test_compiler_option_versions;
           p "pattern_after_a_change_from_the_log"
             test_pattern_after_a_change_from_the_log;
           p "unanalysed_count" test_unanalysed_count;
