@@ -336,6 +336,61 @@ let test_merge_versions_platforms () =
       check_true "msys2" (Util.contains (Suggestion.str b.note) "on msys2")
   | l -> Alcotest.failf "%d entries, expected 2" (List.length l)
 
+let test_merge_versions_notes () =
+  (* Two versions merged, one of them on two platforms: the note that names
+     both platforms still says that it is the first version's. A note that
+     differs only by "Pre-existing: ..." (Suggest's, per job) is the same
+     note. *)
+  let entry ?preexisting pkg plat extra =
+    let r =
+      Suggestion.make
+        [
+          `Rule Rule.Missing_tool;
+          `Failing (Some pkg);
+          `Error {|"cargo": command not found|};
+          `Note
+            (Printf.sprintf
+               "%s does not provide `cargo` on %s: its depexts have no entry \
+                for that platform. Add one.%s"
+               (fst (Ci.split_pkg pkg))
+               plat extra);
+          `Jobs [ "day10," ^ plat ^ ",x86_64,4.14," ^ pkg ];
+        ]
+    in
+    Option.iter
+      (fun p ->
+        r.preexisting <- Some p;
+        r.note <-
+          Some (Printf.sprintf "Pre-existing: %s. %s" p (Suggestion.str r.note)))
+      preexisting;
+    r
+  in
+  let plats v = [ List.nth (String.split_on_char ',' v) 1 ] in
+  (match
+     Checks.merge_versions ~plats
+       [
+         entry "conf-rust-2018.1" "cygwin" "";
+         entry "conf-rust-2018.1" "msys2" "";
+         entry "conf-rust-2018.2" "cygwin" " Its depexts changed.";
+       ]
+   with
+  | [ r ] ->
+      check_str "note"
+        "conf-rust-2018 does not provide `cargo` on cygwin, msys2: its depexts \
+         have no entry for these platforms. Add one. This note is for \
+         conf-rust-2018.1; it differs for conf-rust-2018.2."
+        (Suggestion.str r.note)
+  | l -> Alcotest.failf "%d entries, expected 1" (List.length l));
+  match
+    Checks.merge_versions ~plats
+      [
+        entry ~preexisting:"it fails on master" "conf-rust-2018.1" "cygwin" "";
+        entry "conf-rust-2018.2" "cygwin" "";
+      ]
+  with
+  | [ r ] -> check_not_in ~msg:"same note" "differs" (Suggestion.str r.note)
+  | l -> Alcotest.failf "%d entries, expected 1" (List.length l)
+
 let test_applied () =
   let text =
     "opam-version: \"2.0\"\ndepends: [\n  \"ocaml\" {>= \"4.08\"}\n]\n"
@@ -4421,6 +4476,7 @@ let () =
           p "allows" test_allows;
           p "applied" test_applied;
           p "merge_versions_platforms" test_merge_versions_platforms;
+          p "merge_versions_notes" test_merge_versions_notes;
         ] );
       ("SuggestionTest", [ p "round_trip" test_round_trip ]);
       ( "ProcTest",

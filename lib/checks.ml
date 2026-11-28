@@ -268,7 +268,8 @@ let merge_versions ?(plats = fun _ -> []) results =
     let t = Option.map (replace_names names "{P}") in
     (t r.error, t (Some (diagnosis_note r)), t r.advice)
   in
-  (* For each merged entry: its first note, its first package, the others whose note differs. *)
+  (* For each merged entry: its first note (without Suggest's prefix), its
+     first package, the others whose note differs. *)
   let out =
     List.filter
       (fun r ->
@@ -330,12 +331,15 @@ let merge_versions ?(plats = fun _ -> []) results =
                 Some (merge_jobs (jobs_or_variant f) (jobs_or_variant r));
               if Where.where_kind r = Other_package then
                 Suggestion.update f (Where.pr_or_other name false);
+              (* the notes without Suggest's prefix (pre-existing, new on
+                 master), as for the platforms above *)
               (let note0 =
                  match List.assq_opt f !extra with
                  | Some (n, _, _) -> n
-                 | None -> f.note
+                 | None -> Some (diagnosis_note f)
                in
-               if Suggestion.nonempty r.note && r.note <> note0 then begin
+               if Suggestion.nonempty r.note && Some (diagnosis_note r) <> note0
+               then begin
                  let n0, first_pkg, similar =
                    match List.assq_opt f !extra with
                    | Some e -> e
@@ -354,22 +358,6 @@ let merge_versions ?(plats = fun _ -> []) results =
         end)
       results
   in
-  List.iter
-    (fun r ->
-      match List.assq_opt r !extra with
-      | Some (_, first_pkg, similar) ->
-          let similar =
-            List.filter (fun x -> x <> first_pkg) (Util.dedup similar)
-          in
-          if similar <> [] then
-            r.note <-
-              Some
-                (Util.rstrip (Suggestion.str r.note)
-                ^ Printf.sprintf " This note is for %s; it differs for %s."
-                    first_pkg
-                    (String.concat ", " similar))
-      | None -> ())
-    out;
   List.iter
     (fun (r, ((error, note, advice), names)) ->
       let names = List.sort compare !names in
@@ -396,6 +384,22 @@ let merge_versions ?(plats = fun _ -> []) results =
         r.advice <- fill advice
       end)
     !templates;
+  List.iter
+    (fun r ->
+      match List.assq_opt r !extra with
+      | Some (_, first_pkg, similar) ->
+          let similar =
+            List.filter (fun x -> x <> first_pkg) (Util.dedup similar)
+          in
+          if similar <> [] then
+            r.note <-
+              Some
+                (Util.rstrip (Suggestion.str r.note)
+                ^ Printf.sprintf " This note is for %s; it differs for %s."
+                    first_pkg
+                    (String.concat ", " similar))
+      | None -> ())
+    out;
   out
 
 let merge_ci_failures results =
