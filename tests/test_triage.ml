@@ -1280,35 +1280,6 @@ let test_experimental_only_causes () =
     ]
     (List.map (fun (j, w, c, a) -> (j, (w, (c, a)))) entries)
 
-let test_experimental_only_read_cause () =
-  (* A read log that names a conf package (whose check fails: a property of
-     the platform), and an unread failure through another dependency: the
-     cause of the latter is not known, and the note says so. *)
-  let linux v =
-    job ~category:"passed" (Printf.sprintf "day10,debian-13,x86_64,5.3,%s" v)
-  in
-  let conf = job ~experimental:true "macos,macos-homebrew-ocaml-5.3-arm64,x.1"
-  and dep =
-    job ~experimental:true ~category:"dependency" ~reason:"dy.1 failed:"
-      "freebsd,freebsd-14.2-ocaml-5.3-amd64,x.1"
-  in
-  let read =
-    d [ ("failing", s "conf-a.1"); ("note", s "Unrecognised error.") ]
-  in
-  read.unexplained <- true;
-  read.key <- Some (Ci.failure_key conf);
-  read.jobs <- Some [ conf.variant ];
-  let notes =
-    List.filter_map
-      (fun r ->
-        if r.rule = Some Rule.Experimental_only then
-          Some (Suggestion.str r.note)
-        else None)
-      (Matrix.matrix_rules [ conf; dep; linux "x.1" ] [ read ] None [])
-  in
-  check_true "the cause not known"
-    (List.exists (fun n -> Util.contains n "not known") notes)
-
 let test_experimental_only_not_diagnosed () =
   (* A failure only on macOS through dep.1, unread; the same failure key on
      day10's fedora-45 is a CI failure (its image), another group: its log
@@ -1516,6 +1487,31 @@ let test_llm_unanswered_while_running () =
            (tmpdir ()) 6 None
            (Some { Suggest.limit = 5; model = "m"; dry_run = false })));
   Alcotest.(check (option int)) "two questions" (Some 2) data.llm_unanswered
+
+let test_experimental_only_read_cause () =
+  (* Two failures only on experimental platforms: macOS's log, read, names
+     conf-a.1 (whose check fails: a property of the platform); FreeBSD's,
+     through dy.1, is beyond --max. The cause of the latter is not known,
+     and a note says so (they were one entry, whose note said neither). *)
+  let conf =
+    job ~experimental:true ~reason:"The compilation of x failed at a"
+      "macos,macos-homebrew-ocaml-5.3-arm64,x.1"
+  and dep =
+    job ~experimental:true ~category:"dependency" ~reason:"dy.1 failed:"
+      "freebsd,freebsd-14.2-ocaml-5.3-amd64,x.1"
+  in
+  let log _ = "[ERROR] The compilation of conf-a.1 failed at \"pkg-config\"." in
+  let notes =
+    List.filter_map
+      (fun r ->
+        if r.rule = Some Rule.Experimental_only then
+          Some (Suggestion.str r.note)
+        else None)
+      (suggest_logs ~max:1 ~log ~cached:[]
+         [ conf; dep; job ~category:"passed" "day10,debian-13,x86_64,5.3,x.1" ])
+  in
+  check_true "the cause not known"
+    (List.exists (fun n -> Util.contains n "not known") notes)
 
 let test_split_ci_failure () =
   (* One failure key on Alpine and Cygwin; Cygwin's log is a CI failure (its
