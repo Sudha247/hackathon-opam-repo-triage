@@ -39,15 +39,23 @@ let group_label ~pkg ~kind ~revdep ~target =
     | Some r when r <> "" -> ", revdep of " ^ target
     | _ -> "")
 
+(* A job's outcome in the patterns (a failure sorts first). *)
+type outcome = Fail | Pass
+
+(* An OCaml bound: [>= v] or [< v]. *)
+type bound = Ge | Lt
+
+let bound_op = function Ge -> ">=" | Lt -> "<"
+
 (** Fails on every job of the older (or newer) OCaml versions, passes on the
-    others -> ('>=' | '<', version, failing versions, passing versions). *)
+    others -> ([Ge] | [Lt], version, failing versions, passing versions). *)
 let compiler_matrix js =
   let per = Odict.create () in
   List.iter
     (fun j ->
       let s =
-        if real_fail j then Some "fail"
-        else if real_pass j then Some "pass"
+        if real_fail j then Some Fail
+        else if real_pass j then Some Pass
         else None
       in
       match ((job_dims j).ocaml, s) with
@@ -66,22 +74,26 @@ let compiler_matrix js =
     let seq = List.map (fun (_, s) -> List.hd s) vs in
     let fails =
       List.filter_map
-        (fun (v, s) -> if List.hd s = "fail" then Some v else None)
+        (fun (v, s) -> if List.hd s = Fail then Some v else None)
         vs
     in
     let passes =
       List.filter_map
-        (fun (v, s) -> if List.hd s = "pass" then Some v else None)
+        (fun (v, s) -> if List.hd s = Pass then Some v else None)
         vs
     in
     if fails = [] || passes = [] then None
     else if seq = List.sort compare seq then (* fail ... fail pass ... pass *)
-      Some (">=", List.hd passes, fails, passes)
+      Some (Ge, List.hd passes, fails, passes)
     else if seq = List.rev (List.sort compare seq) then
       (* pass ... pass fail ... fail *)
-      Some ("<", List.hd fails, fails, passes)
+      Some (Lt, List.hd fails, fails, passes)
     else None
   end
+
+(* The dimension of a platform pattern: Windows (the values: its
+   distributions), one architecture, some distributions. *)
+type dim = Os | Arch | Distro
 
 (** Fails only on Windows, one arch, or some distros -> (dimension, values). *)
 let platform_matrix js =
@@ -97,7 +109,7 @@ let platform_matrix js =
       && not (List.exists (fun d -> d.os = "win32") pd)
     then
       Some
-        ( "os",
+        ( Os,
           sorted_strings
             (List.map (fun d -> Option.value ~default:"" d.distro) fd) )
     else
@@ -107,7 +119,7 @@ let platform_matrix js =
         List.length archs = 1
         && archs <> [ "x86_64" ]
         && not (List.exists (fun a -> List.mem a parchs) archs)
-      then Some ("arch", archs)
+      then Some (Arch, archs)
       else
         let dists = List.sort_uniq compare (List.map (fun d -> d.distro) fd) in
         let pdists = List.map (fun d -> d.distro) pd in
@@ -116,7 +128,7 @@ let platform_matrix js =
           (not (List.mem None dists))
           && (not (List.exists (fun d -> List.mem d pdists) dists))
           && List.for_all (fun d -> List.mem d.ocaml pocaml) fd
-        then Some ("distro", List.map Option.get dists)
+        then Some (Distro, List.map Option.get dists)
         else None
   end
 
@@ -186,21 +198,23 @@ type run = { day : int option; base : string option }
    within a day or two. *)
 let twin_max_days = 3
 
+type twin = High | Medium
+
 (* How much a passing main-builder job [t] vouches for the day10 failure [j]:
-   [Some "high"] on the same master commit or the same push (a day apart at
+   [Some High] on the same master commit or the same push (a day apart at
    most: the builders merge the PR onto master when the job starts, so the
-   commits of one push differ), [Some "medium"] within [twin_max_days], else
+   commits of one push differ), [Some Medium] within [twin_max_days], else
    [None] (an older run, or a run the logs do not date). Without [run], as
    before: the job list alone. *)
 let twin_confidence run j t =
   match run with
-  | None -> Some "high"
+  | None -> Some High
   | Some run -> (
       let a = run j and b = run t in
       match (a.base, b.base, a.day, b.day) with
-      | Some x, Some y, _, _ when x = y -> Some "high"
-      | _, _, Some x, Some y when abs (x - y) <= 1 -> Some "high"
-      | _, _, Some x, Some y when abs (x - y) <= twin_max_days -> Some "medium"
+      | Some x, Some y, _, _ when x = y -> Some High
+      | _, _, Some x, Some y when abs (x - y) <= 1 -> Some High
+      | _, _, Some x, Some y when abs (x - y) <= twin_max_days -> Some Medium
       | _ -> None)
 
 (* The builder (day10 or the main one) and distribution of a job: one image. *)
@@ -288,9 +302,9 @@ let unknown_covered (dim, vals) passes unknown =
       let d = job_dims u in
       u.experimental
       || (match dim with
-        | "os" -> d.os = "win32"
-        | "arch" -> List.mem d.arch vals
-        | _ -> (
+        | Os -> d.os = "win32"
+        | Arch -> List.mem d.arch vals
+        | Distro -> (
             match d.distro with Some x -> List.mem x vals | None -> false))
       || List.exists (fun p -> plat p = plat u) passes)
     unknown
@@ -807,7 +821,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
                           builder passes there."
                          (String.concat ", " dists));
                     `Confidence
-                      (if List.for_all (fun (_, c) -> c = "high") twins then
+                      (if List.for_all (fun (_, c) -> c = High) twins then
                          "high"
                        else "medium");
                     `Note note;
@@ -959,11 +973,12 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
           | Some (op, v, fv, pv)
             when not (List.mem (Some owner, Some "ocaml") done_) ->
               let filt =
-                if tests_only then Printf.sprintf "with-test & %s \"%s\"" op v
-                else Printf.sprintf "%s \"%s\"" op v
+                if tests_only then
+                  Printf.sprintf "with-test & %s \"%s\"" (bound_op op) v
+                else Printf.sprintf "%s \"%s\"" (bound_op op) v
               in
               let gap =
-                if op = ">=" then
+                if op = Ge then
                   Printf.sprintf
                     " OCaml versions between %s and %s were not tested, so the \
                      bound may be lower."
@@ -1009,10 +1024,10 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
               | Some p when not (unknown_covered p passes group_unknown) -> ()
               | Some (dim, vals) ->
                   let cond, what =
-                    if dim = "os" then
+                    if dim = Os then
                       ( Some "os != \"win32\"",
                         "Windows (" ^ String.concat ", " vals ^ ")" )
-                    else if dim = "arch" then
+                    else if dim = Arch then
                       ( Some
                           (String.concat " & "
                              (List.map
@@ -1041,8 +1056,8 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
                         (* A cygwin depext only for a failure on Windows only
                            (not cygwin, fedora-45 and msys2). *)
                         let windows_only =
-                          dim = "os"
-                          || dim = "distro"
+                          dim = Os
+                          || dim = Distro
                              && List.for_all
                                   (fun v ->
                                     String.starts_with ~prefix:"cygwin" v
@@ -1056,8 +1071,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
                           | _ -> None
                         in
                         let excluded =
-                          if dim = "os" then "Windows"
-                          else String.concat "/" vals
+                          if dim = Os then "Windows" else String.concat "/" vals
                         in
                         match dep with
                         | Some dep
@@ -1084,7 +1098,7 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
                                        exclude %s there \
                                        (`x-ci-accept-failures` or \
                                        `available`)."
-                                      (if dim <> "arch" then
+                                      (if dim <> Arch then
                                          " for " ^ String.concat "/" vals
                                        else "")
                                       culprit excluded);
