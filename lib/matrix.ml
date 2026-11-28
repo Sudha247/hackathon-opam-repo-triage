@@ -690,11 +690,17 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
     (fun ((target', revdep, kind), js) ->
       let target = Option.value ~default:"" target' in
       let pkg = match revdep with Some r when r <> "" -> r | _ -> target in
-      experimental_only ~fin ~results_of ~earlier ~from_log
-        ~group_unknown:
-          (Option.value ~default:[]
-             (List.assoc_opt (target', revdep, kind) unknown))
-        ~pkg ~kind ~revdep ~target js out;
+      (* the failures [unsure] of (see below) are not known to be
+         experimental-only failures either *)
+      (let unsure_here, sure =
+         List.partition (fun j -> List.memq j unsure) js
+       in
+       experimental_only ~fin ~results_of ~earlier ~from_log
+         ~group_unknown:
+           (Option.value ~default:[]
+              (List.assoc_opt (target', revdep, kind) unknown)
+           @ unsure_here)
+         ~pkg ~kind ~revdep ~target sure out);
       let fails =
         List.filter
           (fun j -> (not j.experimental) && List.mem j.category failing_cats)

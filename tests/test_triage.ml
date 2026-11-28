@@ -1452,6 +1452,29 @@ let suggest_logs ?(max = 6) ~log ~cached jobs =
         (Sources.create (tmpdir ()))
         cache max None None)
 
+let test_unread_experimental_on_a_broken_image () =
+  (* The same as [unread_on_a_broken_image] on an experimental platform:
+     day10's macOS image is broken (x.1's log), y.1's failure there is not
+     read: its outcome is not known, it is no failure only on macOS. *)
+  let jobs =
+    [
+      job ~experimental:true "day10,macos-homebrew,arm64,5.5,x.1";
+      job ~experimental:true ~reason:"The compilation of y failed"
+        "day10,macos-homebrew,arm64,5.5,y.1";
+      job ~category:"passed" "day10,debian-13,x86_64,5.5,y.1";
+    ]
+  in
+  let log _ =
+    {|runc run failed: unable to start container process: exec: "/usr/bin/env": stat /usr/bin/env: no such file or directory|}
+  in
+  check_strs "no experimental-only" []
+    (List.filter_map
+       (fun r ->
+         if r.rule = Some Rule.Experimental_only then
+           Some (Suggestion.str r.error)
+         else None)
+       (suggest_logs ~max:1 ~log ~cached:[] jobs))
+
 let test_split_ci_failure () =
   (* One failure key on Alpine and Cygwin; Cygwin's log is a CI failure (its
      image), Alpine's a build failure: the CI failure makes only Cygwin's
@@ -4598,6 +4621,8 @@ let () =
           p "split_explained" test_split_explained;
           p "unread_on_a_broken_image" test_unread_on_a_broken_image;
           p "split_culprit" test_split_culprit;
+          p "unread_experimental_on_a_broken_image"
+            test_unread_experimental_on_a_broken_image;
           p "builder_specific_keys" test_builder_specific_keys;
           p "ci_failure_of_a_dependency" test_ci_failure_of_a_dependency;
           p "broken_image_of_the_log" test_broken_image_of_the_log;
