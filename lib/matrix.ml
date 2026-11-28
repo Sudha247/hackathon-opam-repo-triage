@@ -509,8 +509,7 @@ let os_words = function
    alternative); an error in the code, upstream (medium confidence); not
    known, nothing to fix with medium confidence. One entry per kind of
    cause: the failures of a group may have different ones. *)
-let experimental_only ~earlier ~group_unknown ~pkg ~kind ~revdep ~target js out
-    =
+let experimental_only ~earlier ~group_unknown ~label ~pkg ~kind js =
   let failed j = List.mem j.category failing_cats in
   let blocking =
     keys_of
@@ -615,7 +614,6 @@ let experimental_only ~earlier ~group_unknown ~pkg ~kind ~revdep ~target js out
       kind = Kind.Tests
       || List.for_all (fun j -> j.category = Category.Build_or_test) only
     in
-    let label = group_label ~pkg ~kind ~revdep ~target in
     let failing =
       match named with
       | [] -> pkg
@@ -660,48 +658,45 @@ let experimental_only ~earlier ~group_unknown ~pkg ~kind ~revdep ~target js out
       | `Unknown -> " No log of these jobs was read: the cause is not known."
       | `Platform _ -> ""
     in
-    out :=
-      Suggestion.make
-        ([ `Variant label; `Failing (Some failing) ]
-        @ (match cause with
-          | `Code _ ->
-              Where.fix_where Upstream "upstream (the package's source)"
-          | _ ->
-              Where.fix_where Nothing
-                "nothing (an experimental platform does not block the merge)")
-        @ [
-            `Rule Rule.Experimental_only;
-            `Experimental true;
-            (* day10 only: a package that accepts these failures is
+    Suggestion.make
+      ([ `Variant label; `Failing (Some failing) ]
+      @ (match cause with
+        | `Code _ -> Where.fix_where Upstream "upstream (the package's source)"
+        | _ ->
+            Where.fix_where Nothing
+              "nothing (an experimental platform does not block the merge)")
+      @ [
+          `Rule Rule.Experimental_only;
+          `Experimental true;
+          (* day10 only: a package that accepts these failures is
                Context.accepted_but_failing's (#30785, yices2 on FreeBSD) *)
-            `Distros (if List.for_all starts_day10 only then distros else []);
-            `Error
-              (Printf.sprintf "%s only on %s (%s), %s%s"
-                 (if tests_only && named = [] then "Tests fail" else "Fails")
-                 (String.concat ", " oses)
-                 (String.concat ", " distros)
-                 (if List.length oses > 1 then "experimental platforms"
-                  else "an experimental platform")
-                 (match named with
-                 | [] -> ""
-                 | l ->
-                     "; the failure is in "
-                     ^ (if List.length l > 1 then "the dependencies "
-                        else "the dependency ")
-                     ^ String.concat ", " (List.sort_uniq compare l)));
-            `Confidence
-              (match cause with `Platform _ -> "high" | _ -> "medium");
-            `Note note;
-            `Keys keys;
-            `Jobs (variants only);
-          ]
-        @ alternative)
-      :: !out
+          `Distros (if List.for_all starts_day10 only then distros else []);
+          `Error
+            (Printf.sprintf "%s only on %s (%s), %s%s"
+               (if tests_only && named = [] then "Tests fail" else "Fails")
+               (String.concat ", " oses)
+               (String.concat ", " distros)
+               (if List.length oses > 1 then "experimental platforms"
+                else "an experimental platform")
+               (match named with
+               | [] -> ""
+               | l ->
+                   "; the failure is in "
+                   ^ (if List.length l > 1 then "the dependencies "
+                      else "the dependency ")
+                   ^ String.concat ", " (List.sort_uniq compare l)));
+          `Confidence (match cause with `Platform _ -> "high" | _ -> "medium");
+          `Note note;
+          `Keys keys;
+          `Jobs (variants only);
+        ]
+      @ alternative)
   in
   let kind_of c =
     match c with `Platform _ -> 0 | `Code _ -> 1 | `Unknown -> 2
   in
-  if only <> [] && real_passes js <> [] then begin
+  if only = [] || real_passes js = [] then []
+  else begin
     (* the jobs of one failure key and the same results *)
     let unit_of j =
       let k = failure_key j and rs = results_of earlier j in
@@ -718,7 +713,7 @@ let experimental_only ~earlier ~group_unknown ~pkg ~kind ~revdep ~target js out
       kind_of c
     in
     let kinds = List.map (fun j -> (j, kind j)) only in
-    List.iter
+    List.map
       (fun k ->
         entry
           (List.filter_map
@@ -727,35 +722,438 @@ let experimental_only ~earlier ~group_unknown ~pkg ~kind ~revdep ~target js out
       (Util.dedup (List.map snd kinds))
   end
 
+(* What a group's analysis knows of it: its label, and who has to change (a
+   failing dependency, named by CI or found in the log's ERROR block, or the
+   package itself) and where. *)
+type group = {
+  label : string;
+  pkg : string;
+  culprit : string option;  (** the one failing dependency, if any *)
+  owner : string;  (** [culprit], or [pkg] *)
+  tests_only : bool;  (** only the tests fail *)
+  where : Suggestion.set list;  (** where the owner's fix goes *)
+}
+
+(* A day10 failure whose distribution, architecture and OCaml version pass
+   on the classic builder is a problem of the day10 environment, not of the
+   package: the suggestion, and those failures (left out of the analyses
+   that follow). *)
+let builder_specific ~earlier ~run g ~passes fails =
+  let { label; pkg; culprit; _ } = g in
+  let twins =
+    List.filter_map
+      (fun (j, t) -> Option.map (fun c -> (j, c)) (twin_confidence run j t))
+      (day10_twins passes fails)
+  in
+  if twins = [] then None
+  else begin
+    let tj = List.map fst twins in
+    let dists =
+      sorted_strings
+        (List.map (fun j -> Option.value ~default:"" (job_dims j).distro) tj)
+    in
+    (* the first missing-tool diagnosis of the failing package *)
+    let evidence =
+      match missing_tool_of earlier culprit with r :: _ -> r.note | [] -> None
+    in
+    let note =
+      Printf.sprintf
+        "For example, it fails on %s and passes there on the main builder."
+        (platform_words (List.hd tj))
+      ^ (match evidence with Some e when e <> "" -> " " ^ e | _ -> "")
+      ^
+      (* Not after a depext to add (conf-bison's {os-family =
+           "centos"}, which opam never matches: the main builder's
+           image has bison anyway). *)
+      if says_what_to_change (Option.value ~default:"" evidence) then ""
+      else " Nothing to change in the package metadata."
+    in
+    Some
+      ( Suggestion.make
+          ([
+             `Variant label; `Failing (Some (Option.value ~default:pkg culprit));
+           ]
+          @ Where.fix_where Ci "the CI environment (day10 builder)"
+          @ [
+              `Rule Rule.Builder_specific;
+              `Error
+                (Printf.sprintf
+                   "Fails only on the day10 builder on %s; the main builder \
+                    passes there."
+                   (String.concat ", " dists));
+              `Confidence
+                (if List.for_all (fun (_, c) -> c = High) twins then "high"
+                 else "medium");
+              `Note note;
+              (* the keys whose failed jobs are all day10's here:
+                 another failure of a key (on the main builder, on
+                 another distribution) is the package's, and the
+                 result of its log stays *)
+              `Keys
+                (List.filter
+                   (fun k ->
+                     List.for_all
+                       (fun j -> failure_key j <> k || List.memq j tj)
+                       fails)
+                   (Util.dedup (keys_of tj)));
+              `Jobs (variants tj);
+            ]),
+        tj )
+  end
+
+let compiler_option_rule ~earlier g js fails =
+  let { label; culprit; owner; tests_only; where; _ } = g in
+  (* A failure on a compiler-option variant (extras,ocaml-5.5-flambda)
+     when the same job passes on the plain compiler of that version
+     (compilers,5.5: the same builder and image): the option breaks
+     it. Not when a rule explained the failure from its log (flambda's
+     stack overflow, a timeout: the job of the log may be another of
+     its failure's), and the failure is the option's only when all
+     its failed jobs are on such variants (#31312: nx's tests are
+     killed by SIGSEGV on no-flat-float-array, and fail differently on
+     ppc64, riscv64 and FreeBSD under the same CI reason). *)
+  let option_fails =
+    List.filter_map
+      (fun j ->
+        match compiler_option j with
+        | Some (v, opt)
+          when (not (log_explained earlier j))
+               && List.exists
+                    (fun p -> p.platform = [ "compilers"; v ])
+                    (real_passes js) ->
+            Some (opt, (v, j))
+        | _ -> None)
+      fails
+  in
+  let entries =
+    List.map
+      (fun (opt, vjs) ->
+        let ojs = List.map (fun (_, (_, j)) -> j) vjs
+        (* the OCaml versions it fails on (flambda on 4.14 and 5.5) *)
+        and v =
+          String.concat ", "
+            (List.sort_uniq
+               (fun a b -> compare (vkey a, a) (vkey b, b))
+               (List.map (fun (_, (v, _)) -> v) vjs))
+        in
+        let keys =
+          List.filter
+            (fun k ->
+              List.for_all
+                (fun j ->
+                  failure_key j <> k
+                  || List.exists (fun (_, (_, o)) -> o == j) option_fails)
+                fails)
+            (Util.dedup (keys_of ojs))
+        in
+        let packages, why = List.assoc opt compiler_options in
+        let conflicts =
+          Printf.sprintf "conflicts: [%s]"
+            (String.concat " " (List.map (fun p -> "\"" ^ p ^ "\"") packages))
+          ^ match culprit with Some c -> "   (in " ^ c ^ ")" | None -> ""
+        in
+        let r =
+          Suggestion.make
+            ([ `Variant label; `Failing (Some owner) ]
+            @ (match why with
+              | `Upstream _ ->
+                  Where.fix_where Upstream "upstream (the package's source)"
+              | `Unsupported _ -> where)
+            @ [
+                `Rule Rule.Compiler_option;
+                `Error
+                  (Printf.sprintf
+                     "%s only with OCaml %s built with %s (%s), %s on the \
+                      plain OCaml %s%s"
+                     (if tests_only then "Tests fail" else "Fails")
+                     v opt
+                     (String.concat ", " packages)
+                     (if tests_only then "pass" else "passes")
+                     v
+                     (match culprit with
+                     | Some c -> "; the failure is in the dependency " ^ c
+                     | None -> ""));
+                `Confidence "medium";
+                `Keys keys;
+                `Jobs (variants ojs);
+              ]
+            @
+            match why with
+            | `Upstream w ->
+                [
+                  `Alternative
+                    (conflicts ^ "   (only hides it: prefer the upstream fix)");
+                  `Note
+                    (w
+                   ^ " The fix is upstream; the conflict with the option's \
+                      package in the alternative only hides it.");
+                ]
+            | `Unsupported w ->
+                [
+                  `Old None;
+                  `New (Some conflicts);
+                  `Note
+                    (w
+                    ^ Printf.sprintf
+                        " If the package cannot support OCaml built with %s, \
+                         declare the conflict with the option's package, as \
+                         owl 1.3 does for no-flat-float-array; otherwise fix \
+                         it upstream."
+                        opt);
+                ])
+        in
+        r)
+      (Util.group_by fst option_fails)
+  in
+  (entries, List.map (fun (_, (_, o)) -> o) option_fails)
+
+(* The pattern of the remaining failures over OCaml versions (an [ocaml]
+   bound) or platforms (Windows, an architecture, distributions), unless
+   their logs gave a change. *)
+let pattern_rule ~earlier ~done_ g ~passes ~group_unknown js fails =
+  let { label; pkg; culprit; owner; tests_only; where } = g in
+  if fails = [] || List.for_all (log_change earlier) fails then None
+  else begin
+    let cm = compiler_matrix js in
+    match cm with
+    | Some (op, v, fv, pv) when not (List.mem (Some owner, Some "ocaml") done_)
+      ->
+        let filt =
+          if tests_only then
+            Printf.sprintf "with-test & %s \"%s\"" (bound_op op) v
+          else Printf.sprintf "%s \"%s\"" (bound_op op) v
+        in
+        let gap =
+          if op = Ge then
+            Printf.sprintf
+              " OCaml versions between %s and %s were not tested, so the bound \
+               may be lower."
+              (Util.last fv) v
+          else ""
+        in
+        let error =
+          (if tests_only then
+             Printf.sprintf "Tests fail on OCaml %s, pass on %s"
+               (String.concat ", " fv) (String.concat ", " pv)
+           else
+             Printf.sprintf "Fails on OCaml %s, passes on %s"
+               (String.concat ", " fv) (String.concat ", " pv))
+          ^
+          match culprit with
+          | Some c -> "; the failure is in the dependency " ^ c
+          | None -> ""
+        in
+        Some
+          (Suggestion.make
+             ([ `Variant label; `Failing (Some owner) ]
+             @ where
+             @ [
+                 `Rule Rule.Compiler_matrix;
+                 `Error error;
+                 `Dep "ocaml";
+                 `Old None;
+                 `New
+                   (Some
+                      (Printf.sprintf "\"ocaml\" {%s}" filt
+                      ^ if tests_only then "   (new line in depends)" else ""));
+                 `Confidence "medium";
+                 `Note ("Based only on which jobs pass and fail." ^ gap);
+                 `Keys (keys_of fails);
+                 `Jobs (variants fails);
+               ]))
+    | _ -> (
+        match platform_matrix js with
+        | None -> None
+        | Some p when not (unknown_covered p passes group_unknown) -> None
+        | Some (dim, vals) ->
+            let cond, what =
+              if dim = Os then
+                ( Some "os != \"win32\"",
+                  "Windows (" ^ String.concat ", " vals ^ ")" )
+              else if dim = Arch then
+                ( Some
+                    (String.concat " & "
+                       (List.map
+                          (fun a -> Printf.sprintf "arch != \"%s\"" a)
+                          vals)),
+                  String.concat ", " vals )
+              else (None, "distributions " ^ String.concat ", " vals)
+            in
+            let advice = ref None in
+            let new_ =
+              match culprit with
+              | Some culprit -> (
+                  (* the tool of the last missing-tool diagnosis of
+                     the failing package (none if its error names no
+                     program) *)
+                  let tool =
+                    match List.rev (missing_tool_of earlier (Some culprit)) with
+                    | r :: _ ->
+                        Option.map
+                          (fun m -> Rx.group m 1)
+                          (Rx.search program_re (Suggestion.str r.error))
+                    | [] -> None
+                  in
+                  (* A cygwin depext only for a failure on Windows only
+                     (not cygwin, fedora-45 and msys2). *)
+                  let windows_only =
+                    dim = Os
+                    || dim = Distro
+                       && List.for_all
+                            (fun v ->
+                              String.starts_with ~prefix:"cygwin" v
+                              || String.starts_with ~prefix:"msys2" v)
+                            vals
+                  in
+                  let dep =
+                    match tool with
+                    | Some t when windows_only -> List.assoc_opt t cygwin_pkg
+                    | _ -> None
+                  in
+                  let excluded =
+                    if dim = Os then "Windows" else String.concat "/" vals
+                  in
+                  match dep with
+                  | Some dep
+                    when List.exists
+                           (fun v -> String.starts_with ~prefix:"cygwin" v)
+                           vals ->
+                      Some
+                        (Printf.sprintf
+                           "depexts: [\"%s\"] {os-distribution = \"cygwin\"}   \
+                            (in %s)"
+                           dep culprit)
+                  | _ ->
+                      (* Not an opam line: the change is described in the note. *)
+                      advice :=
+                        Some
+                          (match tool with
+                          | Some "pkg-config" when windows_only ->
+                              pkgconf_on_windows ~on:"cygwin" ~pkg:culprit
+                                ~excluded
+                          | _ ->
+                              Printf.sprintf
+                                "Add the missing depext%s to %s, or exclude %s \
+                                 there (`x-ci-accept-failures` or \
+                                 `available`)."
+                                (if dim <> Arch then
+                                   " for " ^ String.concat "/" vals
+                                 else "")
+                                culprit excluded);
+                      None)
+              | None -> (
+                  match cond with
+                  | Some cond when tests_only ->
+                      Some
+                        (Printf.sprintf
+                           "\"@runtest\" {with-test & %s}   (or the equivalent \
+                            filter on the test command)"
+                           cond)
+                  | Some cond ->
+                      Some
+                        (Printf.sprintf
+                           "available: %s   (combined with any existing \
+                            `available`)"
+                           cond)
+                  | None -> Some (accept_failures vals))
+            in
+            let reason =
+              List.hd
+                (sorted_strings
+                   (List.map
+                      (fun j ->
+                        Util.prefix_chars
+                          (Option.value ~default:"" j.reason)
+                          120)
+                      fails))
+            in
+            (* The CI's own reason is a sentence ("The compilation of …"): here it follows a colon. *)
+            let reason = Util.lstrip ~chars:": " reason in
+            let reason =
+              if String.starts_with ~prefix:"The " reason then
+                "t" ^ Util.drop_chars reason 1
+              else reason
+            in
+            let distros =
+              if List.for_all starts_day10 fails then
+                sorted_strings
+                  (List.map (fun j -> distro_or_os (job_dims j)) fails)
+              else []
+            in
+            let error =
+              (if tests_only then "Tests fail" else "Fails")
+              ^ " only on " ^ what
+              ^ (match culprit with
+                | Some c -> "; the failure is in the dependency " ^ c
+                | None -> "")
+              ^ ": " ^ reason
+            in
+            let note =
+              match culprit with
+              | Some _ -> (
+                  Printf.sprintf "Nothing to change in %s." pkg
+                  ^ match !advice with Some a -> " " ^ a | None -> "")
+              | None ->
+                  if tests_only && cond <> None then
+                    "This change only skips the tests on these platforms. \
+                     Prefer fixing the failing tests."
+                  else
+                    "This change only hides the failure on these platforms. \
+                     Prefer an upstream fix or the missing depext."
+            in
+            let r =
+              Suggestion.make
+                ([ `Variant label; `Failing (Some owner) ]
+                @ where
+                @ [
+                    `Rule Rule.Platform_matrix;
+                    `Distros distros;
+                    `Error error;
+                    `Old None;
+                    `New new_;
+                    `Confidence "medium";
+                    `Note note;
+                    `Keys (keys_of fails);
+                    `Jobs (variants fails);
+                  ])
+            in
+            (match !advice with Some a -> r.advice <- Some a | None -> ());
+            Some r)
+  end
+
 let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
     (earlier : Suggestion.t list) match_ pr_packages =
   let unknown = matrix_groups unknown match_ in
   let done_ =
     List.map (fun r -> (Suggestion.get r.Suggestion.failing, r.dep)) earlier
   in
-  let out = ref [] in
   let groups =
     List.stable_sort
       (fun (a, _) (b, _) -> compare (key_str a) (key_str b))
       (matrix_groups jobs match_)
   in
-  List.iter
+  List.concat_map
     (fun ((target', revdep, kind), js) ->
       let target = Option.value ~default:"" target' in
       let pkg = match revdep with Some r when r <> "" -> r | _ -> target in
+      let label = group_label ~pkg ~kind ~revdep ~target in
+      let group_unknown =
+        Option.value ~default:[]
+          (List.assoc_opt (target', revdep, kind) unknown)
+      in
       (* the failures [unsure] of (see below) are not known to be
          experimental-only failures either *)
-      (let unsure_here, sure =
-         List.partition (fun j -> List.memq j unsure) js
-       in
-       experimental_only ~earlier
-         ~group_unknown:
-           (Option.value ~default:[]
-              (List.assoc_opt (target', revdep, kind) unknown)
-           @ unsure_here)
-         ~pkg ~kind ~revdep ~target sure out);
+      let exp =
+        let unsure_here, sure =
+          List.partition (fun j -> List.memq j unsure) js
+        in
+        experimental_only ~earlier
+          ~group_unknown:(group_unknown @ unsure_here)
+          ~label ~pkg ~kind sure
+      in
       let fails = real_fails js in
-      if fails <> [] then begin
+      if fails = [] then exp
+      else begin
         (* Who has to change: a failing dependency (named by CI, or found in
            the log's ERROR block), or the package itself. *)
         let named = Util.dedup (List.map (job_culprit earlier pkg) fails) in
@@ -766,84 +1164,14 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
           || List.for_all (fun j -> j.category = Category.Build_or_test) fails
         in
         let where = Where.pr_or_other owner (List.mem owner pr_packages) in
-        let label = group_label ~pkg ~kind ~revdep ~target in
-        (* A day10 failure whose distribution, architecture and OCaml version
-           pass on the classic builder is a problem of the day10 environment,
-           not of the package: report it as such, and leave it out of the
-           analyses below. *)
+        let g = { label; pkg; culprit; owner; tests_only; where } in
         let passes = real_passes js in
-        let twins =
-          List.filter_map
-            (fun (j, t) ->
-              Option.map (fun c -> (j, c)) (twin_confidence run j t))
-            (day10_twins passes fails)
-        in
-        let js, fails =
-          if twins <> [] then begin
-            let tj = List.map fst twins in
-            let dists =
-              sorted_strings
-                (List.map
-                   (fun j -> Option.value ~default:"" (job_dims j).distro)
-                   tj)
-            in
-            (* the first missing-tool diagnosis of the failing package *)
-            let evidence =
-              match missing_tool_of earlier culprit with
-              | r :: _ -> r.note
-              | [] -> None
-            in
-            let note =
-              Printf.sprintf
-                "For example, it fails on %s and passes there on the main \
-                 builder."
-                (platform_words (List.hd tj))
-              ^ (match evidence with Some e when e <> "" -> " " ^ e | _ -> "")
-              ^
-              (* Not after a depext to add (conf-bison's {os-family =
-                 "centos"}, which opam never matches: the main builder's
-                 image has bison anyway). *)
-              if says_what_to_change (Option.value ~default:"" evidence) then ""
-              else " Nothing to change in the package metadata."
-            in
-            out :=
-              Suggestion.make
-                ([
-                   `Variant label;
-                   `Failing (Some (Option.value ~default:pkg culprit));
-                 ]
-                @ Where.fix_where Ci "the CI environment (day10 builder)"
-                @ [
-                    `Rule Rule.Builder_specific;
-                    `Error
-                      (Printf.sprintf
-                         "Fails only on the day10 builder on %s; the main \
-                          builder passes there."
-                         (String.concat ", " dists));
-                    `Confidence
-                      (if List.for_all (fun (_, c) -> c = High) twins then
-                         "high"
-                       else "medium");
-                    `Note note;
-                    (* the keys whose failed jobs are all day10's here:
-                       another failure of a key (on the main builder, on
-                       another distribution) is the package's, and the
-                       result of its log stays *)
-                    `Keys
-                      (List.filter
-                         (fun k ->
-                           List.for_all
-                             (fun j -> failure_key j <> k || List.memq j tj)
-                             fails)
-                         (Util.dedup (keys_of tj)));
-                    `Jobs (variants tj);
-                  ])
-              :: !out;
-            let gone j = List.exists (fun t -> t == j) tj in
-            ( List.filter (fun j -> not (gone j)) js,
-              List.filter (fun j -> not (gone j)) fails )
-          end
-          else (js, fails)
+        let bs, js, fails =
+          match builder_specific ~earlier ~run g ~passes fails with
+          | Some (r, tj) ->
+              let keep j = not (List.memq j tj) in
+              ([ r ], List.filter keep js, List.filter keep fails)
+          | None -> ([], js, fails)
         in
         (* The failures [unsure] of: unread, on a builder and distribution
            whose image the CI broke (#29582: ocaml-option-llvm.1's on day10's
@@ -854,340 +1182,18 @@ let matrix_rules ?(unknown = []) ?(unsure = []) ?run jobs
         let doubtful = List.filter (fun j -> List.memq j unsure) fails in
         let js, fails, group_unknown =
           let keep j = not (List.memq j doubtful) in
-          ( List.filter keep js,
-            List.filter keep fails,
-            Option.value ~default:[]
-              (List.assoc_opt (target', revdep, kind) unknown)
-            @ doubtful )
+          (List.filter keep js, List.filter keep fails, group_unknown @ doubtful)
         in
-        (* A failure on a compiler-option variant (extras,ocaml-5.5-flambda)
-           when the same job passes on the plain compiler of that version
-           (compilers,5.5: the same builder and image): the option breaks
-           it. Not when a rule explained the failure from its log (flambda's
-           stack overflow, a timeout: the job of the log may be another of
-           its failure's), and the failure is the option's only when all
-           its failed jobs are on such variants (#31312: nx's tests are
-           killed by SIGSEGV on no-flat-float-array, and fail differently on
-           ppc64, riscv64 and FreeBSD under the same CI reason). *)
-        let option_fails =
-          List.filter_map
-            (fun j ->
-              match compiler_option j with
-              | Some (v, opt)
-                when (not (log_explained earlier j))
-                     && List.exists
-                          (fun p -> p.platform = [ "compilers"; v ])
-                          (real_passes js) ->
-                  Some (opt, (v, j))
-              | _ -> None)
-            fails
-        in
-        List.iter
-          (fun (opt, vjs) ->
-            let ojs = List.map (fun (_, (_, j)) -> j) vjs
-            (* the OCaml versions it fails on (flambda on 4.14 and 5.5) *)
-            and v =
-              String.concat ", "
-                (List.sort_uniq
-                   (fun a b -> compare (vkey a, a) (vkey b, b))
-                   (List.map (fun (_, (v, _)) -> v) vjs))
-            in
-            let keys =
-              List.filter
-                (fun k ->
-                  List.for_all
-                    (fun j ->
-                      failure_key j <> k
-                      || List.exists (fun (_, (_, o)) -> o == j) option_fails)
-                    fails)
-                (Util.dedup (keys_of ojs))
-            in
-            let packages, why = List.assoc opt compiler_options in
-            let conflicts =
-              Printf.sprintf "conflicts: [%s]"
-                (String.concat " "
-                   (List.map (fun p -> "\"" ^ p ^ "\"") packages))
-              ^ match culprit with Some c -> "   (in " ^ c ^ ")" | None -> ""
-            in
-            let r =
-              Suggestion.make
-                ([ `Variant label; `Failing (Some owner) ]
-                @ (match why with
-                  | `Upstream _ ->
-                      Where.fix_where Upstream "upstream (the package's source)"
-                  | `Unsupported _ -> where)
-                @ [
-                    `Rule Rule.Compiler_option;
-                    `Error
-                      (Printf.sprintf
-                         "%s only with OCaml %s built with %s (%s), %s on the \
-                          plain OCaml %s%s"
-                         (if tests_only then "Tests fail" else "Fails")
-                         v opt
-                         (String.concat ", " packages)
-                         (if tests_only then "pass" else "passes")
-                         v
-                         (match culprit with
-                         | Some c -> "; the failure is in the dependency " ^ c
-                         | None -> ""));
-                    `Confidence "medium";
-                    `Keys keys;
-                    `Jobs (variants ojs);
-                  ]
-                @
-                match why with
-                | `Upstream w ->
-                    [
-                      `Alternative
-                        (conflicts
-                       ^ "   (only hides it: prefer the upstream fix)");
-                      `Note
-                        (w
-                       ^ " The fix is upstream; the conflict with the option's \
-                          package in the alternative only hides it.");
-                    ]
-                | `Unsupported w ->
-                    [
-                      `Old None;
-                      `New (Some conflicts);
-                      `Note
-                        (w
-                        ^ Printf.sprintf
-                            " If the package cannot support OCaml built with \
-                             %s, declare the conflict with the option's \
-                             package, as owl 1.3 does for no-flat-float-array; \
-                             otherwise fix it upstream."
-                            opt);
-                    ])
-            in
-            out := r :: !out)
-          (Util.group_by fst option_fails);
+        let co, consumed = compiler_option_rule ~earlier g js fails in
         let js, fails =
-          let gone j = List.exists (fun (_, (_, o)) -> o == j) option_fails in
-          ( List.filter (fun j -> not (gone j)) js,
-            List.filter (fun j -> not (gone j)) fails )
+          let keep j = not (List.memq j consumed) in
+          (List.filter keep js, List.filter keep fails)
         in
-        if fails <> [] && not (List.for_all (log_change earlier) fails) then begin
-          let cm = compiler_matrix js in
-          match cm with
-          | Some (op, v, fv, pv)
-            when not (List.mem (Some owner, Some "ocaml") done_) ->
-              let filt =
-                if tests_only then
-                  Printf.sprintf "with-test & %s \"%s\"" (bound_op op) v
-                else Printf.sprintf "%s \"%s\"" (bound_op op) v
-              in
-              let gap =
-                if op = Ge then
-                  Printf.sprintf
-                    " OCaml versions between %s and %s were not tested, so the \
-                     bound may be lower."
-                    (Util.last fv) v
-                else ""
-              in
-              let error =
-                (if tests_only then
-                   Printf.sprintf "Tests fail on OCaml %s, pass on %s"
-                     (String.concat ", " fv) (String.concat ", " pv)
-                 else
-                   Printf.sprintf "Fails on OCaml %s, passes on %s"
-                     (String.concat ", " fv) (String.concat ", " pv))
-                ^
-                match culprit with
-                | Some c -> "; the failure is in the dependency " ^ c
-                | None -> ""
-              in
-              out :=
-                Suggestion.make
-                  ([ `Variant label; `Failing (Some owner) ]
-                  @ where
-                  @ [
-                      `Rule Rule.Compiler_matrix;
-                      `Error error;
-                      `Dep "ocaml";
-                      `Old None;
-                      `New
-                        (Some
-                           (Printf.sprintf "\"ocaml\" {%s}" filt
-                           ^
-                           if tests_only then "   (new line in depends)" else ""
-                           ));
-                      `Confidence "medium";
-                      `Note ("Based only on which jobs pass and fail." ^ gap);
-                      `Keys (keys_of fails);
-                      `Jobs (variants fails);
-                    ])
-                :: !out
-          | _ -> (
-              match platform_matrix js with
-              | None -> ()
-              | Some p when not (unknown_covered p passes group_unknown) -> ()
-              | Some (dim, vals) ->
-                  let cond, what =
-                    if dim = Os then
-                      ( Some "os != \"win32\"",
-                        "Windows (" ^ String.concat ", " vals ^ ")" )
-                    else if dim = Arch then
-                      ( Some
-                          (String.concat " & "
-                             (List.map
-                                (fun a -> Printf.sprintf "arch != \"%s\"" a)
-                                vals)),
-                        String.concat ", " vals )
-                    else (None, "distributions " ^ String.concat ", " vals)
-                  in
-                  let advice = ref None in
-                  let new_ =
-                    match culprit with
-                    | Some culprit -> (
-                        (* the tool of the last missing-tool diagnosis of
-                           the failing package (none if its error names no
-                           program) *)
-                        let tool =
-                          match
-                            List.rev (missing_tool_of earlier (Some culprit))
-                          with
-                          | r :: _ ->
-                              Option.map
-                                (fun m -> Rx.group m 1)
-                                (Rx.search program_re (Suggestion.str r.error))
-                          | [] -> None
-                        in
-                        (* A cygwin depext only for a failure on Windows only
-                           (not cygwin, fedora-45 and msys2). *)
-                        let windows_only =
-                          dim = Os
-                          || dim = Distro
-                             && List.for_all
-                                  (fun v ->
-                                    String.starts_with ~prefix:"cygwin" v
-                                    || String.starts_with ~prefix:"msys2" v)
-                                  vals
-                        in
-                        let dep =
-                          match tool with
-                          | Some t when windows_only ->
-                              List.assoc_opt t cygwin_pkg
-                          | _ -> None
-                        in
-                        let excluded =
-                          if dim = Os then "Windows" else String.concat "/" vals
-                        in
-                        match dep with
-                        | Some dep
-                          when List.exists
-                                 (fun v ->
-                                   String.starts_with ~prefix:"cygwin" v)
-                                 vals ->
-                            Some
-                              (Printf.sprintf
-                                 "depexts: [\"%s\"] {os-distribution = \
-                                  \"cygwin\"}   (in %s)"
-                                 dep culprit)
-                        | _ ->
-                            (* Not an opam line: the change is described in the note. *)
-                            advice :=
-                              Some
-                                (match tool with
-                                | Some "pkg-config" when windows_only ->
-                                    pkgconf_on_windows ~on:"cygwin" ~pkg:culprit
-                                      ~excluded
-                                | _ ->
-                                    Printf.sprintf
-                                      "Add the missing depext%s to %s, or \
-                                       exclude %s there \
-                                       (`x-ci-accept-failures` or \
-                                       `available`)."
-                                      (if dim <> Arch then
-                                         " for " ^ String.concat "/" vals
-                                       else "")
-                                      culprit excluded);
-                            None)
-                    | None -> (
-                        match cond with
-                        | Some cond when tests_only ->
-                            Some
-                              (Printf.sprintf
-                                 "\"@runtest\" {with-test & %s}   (or the \
-                                  equivalent filter on the test command)"
-                                 cond)
-                        | Some cond ->
-                            Some
-                              (Printf.sprintf
-                                 "available: %s   (combined with any existing \
-                                  `available`)"
-                                 cond)
-                        | None -> Some (accept_failures vals))
-                  in
-                  let reason =
-                    List.hd
-                      (sorted_strings
-                         (List.map
-                            (fun j ->
-                              Util.prefix_chars
-                                (Option.value ~default:"" j.reason)
-                                120)
-                            fails))
-                  in
-                  (* The CI's own reason is a sentence ("The compilation of …"): here it follows a colon. *)
-                  let reason = Util.lstrip ~chars:": " reason in
-                  let reason =
-                    if String.starts_with ~prefix:"The " reason then
-                      "t" ^ Util.drop_chars reason 1
-                    else reason
-                  in
-                  let distros =
-                    if List.for_all starts_day10 fails then
-                      sorted_strings
-                        (List.map (fun j -> distro_or_os (job_dims j)) fails)
-                    else []
-                  in
-                  let error =
-                    (if tests_only then "Tests fail" else "Fails")
-                    ^ " only on " ^ what
-                    ^ (match culprit with
-                      | Some c -> "; the failure is in the dependency " ^ c
-                      | None -> "")
-                    ^ ": " ^ reason
-                  in
-                  let note =
-                    match culprit with
-                    | Some _ -> (
-                        Printf.sprintf "Nothing to change in %s." pkg
-                        ^ match !advice with Some a -> " " ^ a | None -> "")
-                    | None ->
-                        if tests_only && cond <> None then
-                          "This change only skips the tests on these \
-                           platforms. Prefer fixing the failing tests."
-                        else
-                          "This change only hides the failure on these \
-                           platforms. Prefer an upstream fix or the missing \
-                           depext."
-                  in
-                  let r =
-                    Suggestion.make
-                      ([ `Variant label; `Failing (Some owner) ]
-                      @ where
-                      @ [
-                          `Rule Rule.Platform_matrix;
-                          `Distros distros;
-                          `Error error;
-                          `Old None;
-                          `New new_;
-                          `Confidence "medium";
-                          `Note note;
-                          `Keys (keys_of fails);
-                          `Jobs (variants fails);
-                        ])
-                  in
-                  (match !advice with
-                  | Some a -> r.advice <- Some a
-                  | None -> ());
-                  out := r :: !out)
-        end
+        exp @ bs @ co
+        @ Option.to_list
+            (pattern_rule ~earlier ~done_ g ~passes ~group_unknown js fails)
       end)
-    groups;
-  List.rev !out
+    groups
 
 let dependency_re = Rx.v {|the dependency \S+|}
 let in_re = Rx.v {|\(in (\S+)\)|}
