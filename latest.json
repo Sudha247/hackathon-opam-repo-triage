@@ -1,37 +1,208 @@
 {
  "totals": {
-  "scored": 17,
-  "hit": 14,
-  "fix_tokens": 26,
-  "fix_covered": 13,
-  "new_archive": 6,
-  "health_scored": 2,
+  "scoring": 4,
+  "scored": 27,
+  "hit": 20,
+  "fix_tokens": 27,
+  "fix_covered": 17,
+  "new_archive": 8,
+  "health_scored": 3,
   "health_hit": 0
  },
  "prs": [
   {
-   "pr": 31309,
-   "title": "[new package] reason-to-mlx (0.1.0)",
-   "initial": "289f477bf157d2683a67e24f24802880c54ae542",
-   "final": "f16676258f0a555d8c644b94fdc222fce539b7f3",
+   "pr": 31352,
+   "title": "[new package] highs (0.1.1) and conf-highs (1)",
+   "initial": "26e215b0a55c5c1fc2c5e7b2c4b24dcf54f70f4d",
+   "final": "ba4346148e0e44a5775ae3ba02b47c5ecff52e84",
    "actual_fix": {
-    "reason-to-mlx.0.1.0": [
-     "field:x-maintenance-intent"
+    "conf-highs.1": [
+     "dep:cygwin-mingw",
+     "dep:msys2-mingw"
     ]
    },
    "fix_in_failing_packages": {
-    "reason-to-mlx.0.1.0": [
-     "field:x-maintenance-intent"
+    "conf-highs.1": [
+     "dep:cygwin-mingw",
+     "dep:msys2-mingw"
     ]
    },
    "suggestions": [
     {
-     "package": "reason-to-mlx.0.1.0",
-     "rule": "platform-matrix",
-     "new": "\"@runtest\" {with-test & os != \"win32\"}   (or the equivalent filter on the test command)",
+     "package": "conf-highs.1",
+     "rule": "missing-pkg-config",
+     "new": "\"conf-highs\"   (new line in depends)",
      "hit": false,
      "tokens": [
-      "field:runtest"
+      "dep:conf-highs"
+     ]
+    },
+    {
+     "package": "conf-highs.1",
+     "rule": "platform-matrix",
+     "new": "available: os != \"win32\"   (combined with any existing `available`)",
+     "hit": false,
+     "tokens": [
+      "field:available"
+     ]
+    },
+    {
+     "package": "conf-highs.1",
+     "rule": "platform-matrix",
+     "new": "(advice) On Windows, conf-pkg-config provides `pkgconf`, and no `pkg-config` on cygwin (a ",
+     "hit": false,
+     "tokens": [
+      "field:available",
+      "field:x-ci-accept-failures"
+     ]
+    }
+   ],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
+   "pr": 31347,
+   "title": "[new release] sel (0.10.0)",
+   "initial": "9c9b98c77a849beaf8ecb2aa3caedaf2a5ea4150",
+   "final": "728926b01a6321a1bdc53eb353d768ae5f7d2264",
+   "actual_fix": {
+    "sel.0.10.0": [
+     "field:checksum"
+    ]
+   },
+   "fix_in_failing_packages": {},
+   "suggestions": [],
+   "health_suggestions": [],
+   "explanations": 4
+  },
+  {
+   "pr": 31334,
+   "title": "Package menhir-lsp.0.6.1",
+   "initial": "6945933a6b8344dba4a6d166e154c0594bd1abde",
+   "final": "77db6efd8aad1e7b418acc2124519acc42bbc56c",
+   "actual_fix": {
+    "menhir-lsp.0.6.1": [
+     "dep:menhir",
+     "dep:menhirLib",
+     "dep:menhirSdk"
+    ]
+   },
+   "fix_in_failing_packages": {
+    "menhir-lsp.0.6.1": [
+     "dep:menhir",
+     "dep:menhirLib",
+     "dep:menhirSdk"
+    ]
+   },
+   "suggestions": [
+    {
+     "package": "menhir-lsp.0.6.1",
+     "rule": "lower-bound",
+     "new": "",
+     "hit": false,
+     "tokens": [
+      "dep:cmarkit",
+      "dep:containers",
+      "dep:dune",
+      "dep:dune-build-info",
+      "dep:linol"
+     ]
+    }
+   ],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
+   "pr": 31326,
+   "title": "[new release] parseff (0.6.0)",
+   "initial": "68125279ac22e464371945e8c80a8d648b27ac4b",
+   "final": "c97ccfb25f39220c9e1847a6b5059b03a14a6f39",
+   "actual_fix": {
+    "parseff.0.6.0": [
+     "field:checksum",
+     "field:x-commit-hash"
+    ]
+   },
+   "fix_in_failing_packages": {},
+   "suggestions": [],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
+   "pr": 31321,
+   "title": "[new release] ocsigen-dune-rules (1.0.0)",
+   "initial": "98d4e4db4f3553f0de147418c111dcbebedc7d40",
+   "final": "3748912f54206df1b45a7f31f230fca5ee6e9de4",
+   "actual_fix": {
+    "ocsigen-dune-rules.1.0.0": [
+     "dep:dune"
+    ]
+   },
+   "fix_in_failing_packages": {
+    "ocsigen-dune-rules.1.0.0": [
+     "dep:dune"
+    ]
+   },
+   "suggestions": [
+    {
+     "package": "ocsigen-dune-rules.1.0.0",
+     "rule": "platform-matrix",
+     "new": "x-ci-accept-failures: [\"centos-10\" \"centos-9\" \"debian-12\" \"opensuse-16.0\" \"ubuntu-22.04\" \"",
+     "hit": false,
+     "tokens": [
+      "field:x-ci-accept-failures"
+     ]
+    }
+   ],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
+   "pr": 31319,
+   "title": "[new release] colibri2, colibrilib and colibrics (0.7.1)",
+   "initial": "e9d8867859243bdf4e0f8d056c4aaa5a12703f1a",
+   "final": "f70e25833c3c00361149c63cdedf796e8c3d1668",
+   "actual_fix": {
+    "colibri2.0.7.1": [
+     "dep:dune",
+     "field:checksum"
+    ],
+    "colibrics.0.7.1": [
+     "dep:dune",
+     "field:checksum"
+    ],
+    "colibrilib.0.7.1": [
+     "field:checksum"
+    ]
+   },
+   "fix_in_failing_packages": {},
+   "suggestions": [],
+   "health_suggestions": [],
+   "explanations": 1
+  },
+  {
+   "pr": 31307,
+   "title": "[new release] merge-fmt (0.5.1)",
+   "initial": "58dd56dc784ae7872591d6b3ed29cea853a43b25",
+   "final": "c03fbe8a51ef972a46fac7c776ee8f85d969255c",
+   "actual_fix": {
+    "merge-fmt.0.5.1": [
+     "field:runtest"
+    ]
+   },
+   "fix_in_failing_packages": {
+    "merge-fmt.0.5.1": [
+     "field:runtest"
+    ]
+   },
+   "suggestions": [
+    {
+     "package": "merge-fmt.0.5.1",
+     "rule": "platform-matrix",
+     "new": "x-ci-accept-failures: [\"cygwin\"]",
+     "hit": false,
+     "tokens": [
+      "field:x-ci-accept-failures"
      ]
     }
    ],
@@ -60,7 +231,7 @@
    "fix_in_failing_packages": {},
    "suggestions": [],
    "health_suggestions": [],
-   "explanations": 4
+   "explanations": 5
   },
   {
    "pr": 31292,
@@ -77,9 +248,19 @@
      "field:runtest"
     ]
    },
-   "suggestions": [],
+   "suggestions": [
+    {
+     "package": "elpi-json.4.1.1",
+     "rule": "test-needs-other-package",
+     "new": "(advice) Run only elpi-json's tests: give the test command its directories, as in `[\"dune\"",
+     "hit": true,
+     "tokens": [
+      "field:runtest"
+     ]
+    }
+   ],
    "health_suggestions": [],
-   "explanations": 1
+   "explanations": 0
   },
   {
    "pr": 31286,
@@ -103,7 +284,8 @@
      "new": "\"ocaml\" {>= \"5.5\"}",
      "hit": true,
      "tokens": [
-      "dep:ocaml"
+      "dep:ocaml",
+      "field:x-maintained"
      ]
     }
    ],
@@ -116,31 +298,44 @@
    "initial": "93c17c685c7b9e1380e85713c42b016410056195",
    "final": "5de04405366eece0c9f4031a5e06896ce82522b9",
    "actual_fix": {
-    "owl-base.1.3": [
-     "field:x-maintenance-intent"
-    ],
     "owl-top.1.3": [
-     "field:available",
-     "field:x-maintenance-intent"
+     "field:available"
     ],
     "owl.1.3": [
      "field:available",
-     "field:conflicts",
-     "field:x-maintenance-intent"
+     "field:conflicts"
     ]
    },
    "fix_in_failing_packages": {
     "owl-top.1.3": [
-     "field:available",
-     "field:x-maintenance-intent"
+     "field:available"
     ],
     "owl.1.3": [
      "field:available",
-     "field:conflicts",
-     "field:x-maintenance-intent"
+     "field:conflicts"
     ]
    },
    "suggestions": [
+    {
+     "package": "owl.1.3",
+     "rule": "compiler-option",
+     "new": "conflicts: [\"ocaml-option-no-flat-float-array\"]",
+     "hit": true,
+     "tokens": [
+      "field:conflicts"
+     ]
+    },
+    {
+     "package": "owl.1.3",
+     "rule": "platform-matrix",
+     "new": "(advice) Add the missing depext for cygwin/msys2 to owl.1.3, or exclude Windows there (`x-",
+     "hit": true,
+     "tokens": [
+      "field:available",
+      "field:depexts",
+      "field:x-ci-accept-failures"
+     ]
+    },
     {
      "package": "owl.1.3",
      "rule": "platform-matrix",
@@ -152,7 +347,7 @@
     }
    ],
    "health_suggestions": [],
-   "explanations": 2
+   "explanations": 0
   },
   {
    "pr": 31273,
@@ -227,6 +422,16 @@
    "suggestions": [],
    "health_suggestions": [
     {
+     "package": "frenetic.5.0.5",
+     "rule": "health-check-new",
+     "new": "conflicts: [ \"lwt\" {>= \"6.1.3\"} ]   (added to any existing `conflicts`)",
+     "hit": false,
+     "tokens": [
+      "dep:lwt",
+      "field:conflicts"
+     ]
+    },
+    {
      "package": "jext.0.1.1",
      "rule": "health-check-new",
      "new": "conflicts: [ \"lwt\" {>= \"6.1.3\"} ]   (added to any existing `conflicts`)",
@@ -237,7 +442,7 @@
      ]
     }
    ],
-   "explanations": 7
+   "explanations": 6
   },
   {
    "pr": 31258,
@@ -246,35 +451,16 @@
    "final": "02b50d7ccb00619615f7cb1d2be8b61f86eab5a2",
    "actual_fix": {
     "glfw-ocaml.3.4": [
-     "field:checksum",
-     "field:x-maintenance-intent"
+     "field:checksum"
     ],
     "glfw-ocaml.3.5": [
-     "field:checksum",
-     "field:x-maintenance-intent"
+     "field:checksum"
     ]
    },
-   "fix_in_failing_packages": {
-    "glfw-ocaml.3.4": [
-     "field:x-maintenance-intent"
-    ],
-    "glfw-ocaml.3.5": [
-     "field:x-maintenance-intent"
-    ]
-   },
-   "suggestions": [
-    {
-     "package": "glfw-ocaml.3.5",
-     "rule": "platform-matrix",
-     "new": "x-ci-accept-failures: [\"cygwin\" \"msys2\" \"opensuse-16.0\"]",
-     "hit": false,
-     "tokens": [
-      "field:x-ci-accept-failures"
-     ]
-    }
-   ],
+   "fix_in_failing_packages": {},
+   "suggestions": [],
    "health_suggestions": [],
-   "explanations": 1
+   "explanations": 2
   },
   {
    "pr": 31224,
@@ -291,15 +477,46 @@
      "field:runtest"
     ]
    },
+   "suggestions": [],
+   "health_suggestions": [],
+   "explanations": 1
+  },
+  {
+   "pr": 31218,
+   "title": "Add hol_light 3.2.0",
+   "initial": "d9fecfe04f055d0029dcea6042a23c2c6c04925b",
+   "final": "4fc99e13d88be89050aabd38b1134205e4fb996e",
+   "actual_fix": {
+    "hol_light.3.2.0": [
+     "dep:zarith",
+     "field:license"
+    ]
+   },
+   "fix_in_failing_packages": {
+    "hol_light.3.2.0": [
+     "dep:zarith",
+     "field:license"
+    ]
+   },
    "suggestions": [
     {
-     "package": "quickjs.0.6.1",
-     "rule": "platform-matrix",
-     "new": "\"@runtest\" {with-test & os != \"win32\"}   (or the equivalent filter on the test command)",
+     "package": "hol_light.3.2.0",
+     "rule": "lint",
+     "new": "license: \"BSD-2-Clause\"",
      "hit": true,
      "tokens": [
-      "field:runtest",
-      "field:x-maintained"
+      "field:license"
+     ]
+    },
+    {
+     "package": "hol_light.3.2.0",
+     "rule": "lint",
+     "new": "%{_:VAR}%   (in build/install/remove)",
+     "hit": false,
+     "tokens": [
+      "field:build",
+      "field:install",
+      "field:remove"
      ]
     }
    ],
@@ -314,29 +531,13 @@
    "actual_fix": {
     "eventually.0.2.0": [
      "dep:dune",
-     "field:checksum",
-     "field:description"
+     "field:checksum"
     ]
    },
-   "fix_in_failing_packages": {
-    "eventually.0.2.0": [
-     "dep:dune",
-     "field:description"
-    ]
-   },
-   "suggestions": [
-    {
-     "package": "eventually.0.2.0",
-     "rule": "platform-matrix",
-     "new": "\"@runtest\" {with-test & os != \"win32\"}   (or the equivalent filter on the test command)",
-     "hit": false,
-     "tokens": [
-      "field:runtest"
-     ]
-    }
-   ],
+   "fix_in_failing_packages": {},
+   "suggestions": [],
    "health_suggestions": [],
-   "explanations": 1
+   "explanations": 2
   },
   {
    "pr": 31205,
@@ -380,7 +581,7 @@
     }
    ],
    "health_suggestions": [],
-   "explanations": 5
+   "explanations": 3
   },
   {
    "pr": 31202,
@@ -569,10 +770,37 @@
       "field:x-ci-accept-failures",
       "field:x-maintained"
      ]
+    },
+    {
+     "package": "pg_query.0.9.7",
+     "rule": "newer-c-compiler",
+     "new": "",
+     "hit": true,
+     "tokens": [
+      "field:x-maintained"
+     ]
+    },
+    {
+     "package": "ocaml-r.0.4.0",
+     "rule": "newer-c-compiler",
+     "new": "",
+     "hit": true,
+     "tokens": [
+      "field:x-maintained"
+     ]
+    },
+    {
+     "package": "ahrocksdb.0.2.0, ahrocksdb.0.2.1, ahrocksdb.0.2.2",
+     "rule": "missing-header",
+     "new": "",
+     "hit": true,
+     "tokens": [
+      "field:x-maintained"
+     ]
     }
    ],
    "health_suggestions": [],
-   "explanations": 4
+   "explanations": 5
   },
   {
    "pr": 31170,
@@ -585,33 +813,14 @@
     ]
    },
    "fix_in_failing_packages": {},
-   "suggestions": [],
-   "health_suggestions": [],
-   "explanations": 0
-  },
-  {
-   "pr": 31155,
-   "title": "[new release] git (4 packages) (3.19.0)",
-   "initial": "1b03be6378915db91ffe28eaa264a242da693e1c",
-   "final": "3bbb519e11f625cf14f3fef2bdf68e3f4c915ef6",
-   "actual_fix": {
-    "git-paf.3.19.0": [
-     "dep:bstr"
-    ]
-   },
-   "fix_in_failing_packages": {
-    "git-paf.3.19.0": [
-     "dep:bstr"
-    ]
-   },
    "suggestions": [
     {
-     "package": "git-paf.3.19.0",
-     "rule": "missing-library",
-     "new": "\"bstr\"   (new line in depends)",
+     "package": "console-eio.0.9.0",
+     "rule": "library-api",
+     "new": "\"matrix\" {with-test & < \"0.2.0\"}   (new line in depends)",
      "hit": true,
      "tokens": [
-      "dep:bstr"
+      "dep:matrix"
      ]
     }
    ],

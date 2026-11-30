@@ -1,26 +1,55 @@
 
-#31309 [new package] reason-to-mlx (0.1.0)
-  author changed reason-to-mlx.0.1.0: field:x-maintenance-intent
-  miss [platform-matrix] reason-to-mlx.0.1.0: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
+#31352 [new package] highs (0.1.1) and conf-highs (1)
+  author changed conf-highs.1: dep:cygwin-mingw, dep:msys2-mingw
+  miss [missing-pkg-config] conf-highs.1: "conf-highs"   (new line in depends)
+  miss [platform-matrix] conf-highs.1: available: os != "win32"   (combined with any existing `available`)
+  miss [platform-matrix] conf-highs.1: (advice) On Windows, conf-pkg-config provides `pkgconf`, and no `pkg-config` on cygwin (a 
+
+#31347 [new release] sel (0.10.0)
+  author changed sel.0.10.0: field:checksum
+  (no suggested change; 4 explanations)
+
+#31334 Package menhir-lsp.0.6.1
+  author changed menhir-lsp.0.6.1: dep:menhir, dep:menhirLib, dep:menhirSdk
+  miss [lower-bound] menhir-lsp.0.6.1: 
+
+#31326 [new release] parseff (0.6.0)
+  author changed parseff.0.6.0: field:checksum, field:x-commit-hash
+  (no suggested change; 0 explanations)
+
+#31321 [new release] ocsigen-dune-rules (1.0.0)
+  author changed ocsigen-dune-rules.1.0.0: dep:dune
+  miss [platform-matrix] ocsigen-dune-rules.1.0.0: x-ci-accept-failures: ["centos-10" "centos-9" "debian-12" "opensuse-16.0" "ubuntu-22.04" "
+
+#31319 [new release] colibri2, colibrilib and colibrics (0.7.1)
+  author changed colibri2.0.7.1: dep:dune, field:checksum
+  author changed colibrics.0.7.1: dep:dune, field:checksum
+  author changed colibrilib.0.7.1: field:checksum
+  (no suggested change; 1 explanations)
+
+#31307 [new release] merge-fmt (0.5.1)
+  author changed merge-fmt.0.5.1: field:runtest
+  miss [platform-matrix] merge-fmt.0.5.1: x-ci-accept-failures: ["cygwin"]
 
 #31293 [new release] eio-chaos, eio-fs and eio-net (0.1.0)
   author changed eio-chaos.0.1.0: field:checksum, field:x-commit-hash
   author changed eio-fs.0.1.0: field:checksum, field:x-commit-hash
   author changed eio-net.0.1.0: field:checksum, field:x-commit-hash
-  (no suggested change; 4 explanations)
+  (no suggested change; 5 explanations)
 
 #31292 package elpi-json
   author changed elpi-json.4.1.1: field:runtest
-  (no suggested change; 1 explanations)
+  HIT  [test-needs-other-package] elpi-json.4.1.1: (advice) Run only elpi-json's tests: give the test command its directories, as in `["dune"
 
 #31286 Package querty.0.1.0
   author changed querty.0.1.0: dep:ocaml
   HIT  [compiler-matrix] querty.0.1.0: "ocaml" {>= "5.5"}
 
 #31274 [new release] owl (3 packages) (1.3)
-  author changed owl-base.1.3: field:x-maintenance-intent
-  author changed owl-top.1.3: field:available, field:x-maintenance-intent
-  author changed owl.1.3: field:available, field:conflicts, field:x-maintenance-intent
+  author changed owl-top.1.3: field:available
+  author changed owl.1.3: field:available, field:conflicts
+  HIT  [compiler-option] owl.1.3: conflicts: ["ocaml-option-no-flat-float-array"]
+  HIT  [platform-matrix] owl.1.3: (advice) Add the missing depext for cygwin/msys2 to owl.1.3, or exclude Windows there (`x-
   HIT  [platform-matrix] owl.1.3: available: os != "win32"   (combined with any existing `available`)
 
 #31273 [new release] elpi, ppx_elpi and elpi-lsp (4.1.1)
@@ -33,20 +62,26 @@
 
 #31268 [new release] lwt.6.1.3
   author changed lwt.6.1.3: dep:ppx_devtools-optcomp, field:checksum
+  (miss, not counted) [health-check-new] frenetic.5.0.5: conflicts: [ "lwt" {>= "6.1.3"} ]   (added to any existing `conflicts`)
   (miss, not counted) [health-check-new] jext.0.1.1: conflicts: [ "lwt" {>= "6.1.3"} ]   (added to any existing `conflicts`)
 
 #31258 Packages updated: glfw-ocaml (3.4 and 3.5) and conf-glfw3 (plus its au
-  author changed glfw-ocaml.3.4: field:checksum, field:x-maintenance-intent
-  author changed glfw-ocaml.3.5: field:checksum, field:x-maintenance-intent
-  miss [platform-matrix] glfw-ocaml.3.5: x-ci-accept-failures: ["cygwin" "msys2" "opensuse-16.0"]
+  author changed glfw-ocaml.3.4: field:checksum
+  author changed glfw-ocaml.3.5: field:checksum
+  (no suggested change; 2 explanations)
 
 #31224 [new release] quickjs (0.6.1)
   author changed quickjs.0.6.1: field:runtest
-  HIT  [platform-matrix] quickjs.0.6.1: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
+  (no suggested change; 1 explanations)
+
+#31218 Add hol_light 3.2.0
+  author changed hol_light.3.2.0: dep:zarith, field:license
+  HIT  [lint] hol_light.3.2.0: license: "BSD-2-Clause"
+  miss [lint] hol_light.3.2.0: %{_:VAR}%   (in build/install/remove)
 
 #31206 Package eventually.0.2.0
-  author changed eventually.0.2.0: dep:dune, field:checksum, field:description
-  miss [platform-matrix] eventually.0.2.0: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
+  author changed eventually.0.2.0: dep:dune, field:checksum
+  (no suggested change; 2 explanations)
 
 #31205 graphql-async: disable tests
   author changed graphql-async.0.13.0: field:license
@@ -82,17 +117,16 @@
   HIT  [platform-matrix] ocaml-r.0.4.0: x-ci-accept-failures: ["alpine-3.24" "archlinux" "centos-10" "centos-9" "cygwin" "fedora-4
   HIT  [platform-matrix] ocaml-r.0.5.0: x-ci-accept-failures: ["alpine-3.24" "archlinux" "centos-10" "centos-9" "cygwin" "fedora-4
   HIT  [platform-matrix] pg_query.0.9.7: x-ci-accept-failures: ["alpine-3.24" "archlinux" "centos-10" "cygwin" "fedora-43" "fedora-
+  HIT  [newer-c-compiler] pg_query.0.9.7: 
+  HIT  [newer-c-compiler] ocaml-r.0.4.0: 
+  HIT  [missing-header] ahrocksdb.0.2.0, ahrocksdb.0.2.1, ahrocksdb.0.2.2: 
 
 #31170 [new release] k7 (0.10.0)
   author changed console-eio.0.9.0: dep:matrix
-  (no suggested change; 0 explanations)
+  HIT  [library-api] console-eio.0.9.0: "matrix" {with-test & < "0.2.0"}   (new line in depends)
 
-#31155 [new release] git (4 packages) (3.19.0)
-  author changed git-paf.3.19.0: dep:bstr
-  HIT  [missing-library] git-paf.3.19.0: "bstr"   (new line in depends)
-
-PRs evaluated: 19
-suggested changes to the PR's own files: 17, matching the author's fix: 14 (82%)
-author's changes in packages that failed (dependency/field per package): 26, anticipated: 13 (50%)
-packages that failed and got a new upstream archive (not counted above): 6
-suggestions from today's opam-health-check (not counted above): 2, matching the author's fix: 0
+PRs evaluated: 25
+suggested changes to the PR's own files: 27, matching the author's fix: 20 (74%)
+author's changes in packages that failed (dependency/field per package): 27, anticipated: 17 (62%)
+packages that failed and got a new upstream archive (not counted above): 8
+suggestions from today's opam-health-check (not counted above): 3, matching the author's fix: 0
