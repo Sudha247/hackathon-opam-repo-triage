@@ -1,15 +1,203 @@
 {
  "totals": {
   "scoring": 4,
-  "scored": 27,
-  "hit": 20,
-  "fix_tokens": 27,
-  "fix_covered": 17,
-  "new_archive": 8,
-  "health_scored": 3,
+  "scored": 23,
+  "hit": 13,
+  "fix_tokens": 25,
+  "fix_covered": 12,
+  "new_archive": 9,
+  "health_scored": 2,
   "health_hit": 0
  },
  "prs": [
+  {
+   "pr": 31411,
+   "title": "Package rfsm.2.4.0",
+   "initial": "8ab1ca7fc6748403c423b24a3fdd4e6f4a89d313",
+   "final": "e0a90b12f64844ed0bc7d32148a6271cd7e18a5d",
+   "actual_fix": {
+    "rfsm.2.4.0": [
+     "field:available"
+    ]
+   },
+   "fix_in_failing_packages": {
+    "rfsm.2.4.0": [
+     "field:available"
+    ]
+   },
+   "suggestions": [
+    {
+     "package": "rfsm.2.4.0",
+     "rule": "platform-matrix",
+     "new": "available: os != \"win32\"   (combined with any existing `available`)",
+     "hit": true,
+     "tokens": [
+      "field:available"
+     ]
+    }
+   ],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
+   "pr": 31387,
+   "title": "Extend conf-gtk3-webkit support to Centos 10, SUSE, and FreeBSD",
+   "initial": "dc1ca5c4135506176e1772280c952471addc7686",
+   "final": "8bb5c3bcc37c4c39a715e8ff8b0133853ed4c143",
+   "actual_fix": {
+    "conf-gtk3-webkit.1": [
+     "field:x-ci-accept-failures"
+    ]
+   },
+   "fix_in_failing_packages": {
+    "conf-gtk3-webkit.1": [
+     "field:x-ci-accept-failures"
+    ]
+   },
+   "suggestions": [
+    {
+     "package": "conf-gtk3-webkit.1",
+     "rule": "conf-no-depext",
+     "new": "(advice) Add depexts for centos-10, centos-9 to conf-gtk3-webkit",
+     "hit": false,
+     "tokens": [
+      "field:depexts"
+     ]
+    },
+    {
+     "package": "conf-gtk3-webkit.1",
+     "rule": "missing-system-package",
+     "new": "x-ci-accept-failures: [\"freebsd-15.1\"]   (or correct the depext names for freebsd-15.1)",
+     "hit": true,
+     "tokens": [
+      "field:x-ci-accept-failures"
+     ]
+    }
+   ],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
+   "pr": 31385,
+   "title": "[new release] conf-libmongoc (1)",
+   "initial": "0d546caa3477e2a08ee6b9eeb68dbb8bdff04eca",
+   "final": "7e91a0cf85c6122bea431b7f77cc5f52d937b4fc",
+   "actual_fix": {
+    "conf-libmongoc.1": [
+     "dep:cygwin-mingw"
+    ]
+   },
+   "fix_in_failing_packages": {
+    "conf-libmongoc.1": [
+     "dep:cygwin-mingw"
+    ]
+   },
+   "suggestions": [
+    {
+     "package": "conf-libmongoc.1",
+     "rule": "platform-matrix",
+     "new": "x-ci-accept-failures: [\"cygwin\"]",
+     "hit": false,
+     "tokens": [
+      "field:x-ci-accept-failures"
+     ]
+    }
+   ],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
+   "pr": 31382,
+   "title": "[new release] tw (1.3.0)",
+   "initial": "fa9b2e2fb35e76b84f7d83aaf05d5778632e4a44",
+   "final": "621535f8a72872d22e597149734f5f0e81470f27",
+   "actual_fix": {
+    "tw.1.3.0": [
+     "field:x-ci-accept-failures"
+    ]
+   },
+   "fix_in_failing_packages": {
+    "tw.1.3.0": [
+     "field:x-ci-accept-failures"
+    ]
+   },
+   "suggestions": [
+    {
+     "package": "tw.1.3.0",
+     "rule": "platform-matrix",
+     "new": "\"@runtest\" {with-test & os != \"win32\"}   (or the equivalent filter on the test command)",
+     "hit": false,
+     "tokens": [
+      "field:runtest"
+     ]
+    }
+   ],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
+   "pr": 31372,
+   "title": "[new release] dmarc (0.0.4)",
+   "initial": "4e533ab67a4cb30bb184a101a908828db01a6876",
+   "final": "37373cb866d9e59752b6316027dcff2b12a26339",
+   "actual_fix": {
+    "dmarc.0.0.4": [
+     "field:checksum",
+     "field:x-commit-hash"
+    ]
+   },
+   "fix_in_failing_packages": {},
+   "suggestions": [],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
+   "pr": 31371,
+   "title": "[new release] arc (0.0.5)",
+   "initial": "8e539554df25f250d8aca8cd88cc439e910f77d1",
+   "final": "8566b8c5a1ed5f140582ca24fdad837e7e2e5404",
+   "actual_fix": {
+    "arc.0.0.5": [
+     "field:checksum",
+     "field:x-commit-hash"
+    ]
+   },
+   "fix_in_failing_packages": {},
+   "suggestions": [],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
+   "pr": 31362,
+   "title": "Package owebview.0.2.0",
+   "initial": "007930601472353f224c34f2a3d01ee3d2947251",
+   "final": "0cb70200475db27081b4dcdaeb6138890568d2b7",
+   "actual_fix": {
+    "owebview.0.2.0": [
+     "dep:ocaml",
+     "field:x-ci-accept-failures"
+    ]
+   },
+   "fix_in_failing_packages": {
+    "owebview.0.2.0": [
+     "dep:ocaml",
+     "field:x-ci-accept-failures"
+    ]
+   },
+   "suggestions": [
+    {
+     "package": "owebview.0.2.0",
+     "rule": "stdlib",
+     "new": "\"ocaml\" {>= \"4.12\"}",
+     "hit": true,
+     "tokens": [
+      "dep:ocaml"
+     ]
+    }
+   ],
+   "health_suggestions": [],
+   "explanations": 0
+  },
   {
    "pr": 31352,
    "title": "[new package] highs (0.1.1) and conf-highs (1)",
@@ -600,232 +788,6 @@
    "suggestions": [],
    "health_suggestions": [],
    "explanations": 1
-  },
-  {
-   "pr": 31200,
-   "title": "[new release] alcobar (0.5.0)",
-   "initial": "952c1bf57515980ee939ade07e8a09b3040e161e",
-   "final": "72c42946511ae1cfc0f4fbc47d67681a2a0db89e",
-   "actual_fix": {
-    "alcobar.0.5.0": [
-     "field:checksum",
-     "field:x-commit-hash"
-    ]
-   },
-   "fix_in_failing_packages": {},
-   "suggestions": [],
-   "health_suggestions": [],
-   "explanations": 2
-  },
-  {
-   "pr": 31187,
-   "title": "[new release] optint (0.3.1)",
-   "initial": "c48516b79bf5b91e08877d1211631498fcbe98b6",
-   "final": "83910a8f6a20733de90fcdd822827279971ac3ba",
-   "actual_fix": {
-    "optint.0.3.1": [
-     "dep:dune"
-    ]
-   },
-   "fix_in_failing_packages": {
-    "optint.0.3.1": [
-     "dep:dune"
-    ]
-   },
-   "suggestions": [
-    {
-     "package": "optint.0.3.1",
-     "rule": "dune-lang",
-     "new": "\"dune\" {>= \"3.17\"}",
-     "hit": true,
-     "tokens": [
-      "dep:dune"
-     ]
-    },
-    {
-     "package": "optint.0.3.1",
-     "rule": "lower-bound",
-     "new": "",
-     "hit": true,
-     "tokens": [
-      "dep:dune"
-     ]
-    }
-   ],
-   "health_suggestions": [
-    {
-     "package": "conduit.6.2.3",
-     "rule": "health-check-new",
-     "new": "conflicts: [ \"optint\" {>= \"0.3.1\"} ]   (added to any existing `conflicts`)",
-     "hit": false,
-     "tokens": [
-      "dep:optint",
-      "field:conflicts"
-     ]
-    }
-   ],
-   "explanations": 4
-  },
-  {
-   "pr": 31184,
-   "title": "[new release] camlid (0.3)",
-   "initial": "d846d296c5bb830720281a5a56f0b673a2ff8a84",
-   "final": "84c97f5aae5e35ddc871429cfd592f2b53276b4e",
-   "actual_fix": {
-    "camlid.0.3": [
-     "field:runtest"
-    ]
-   },
-   "fix_in_failing_packages": {
-    "camlid.0.3": [
-     "field:runtest"
-    ]
-   },
-   "suggestions": [
-    {
-     "package": "camlid.0.3",
-     "rule": "platform-matrix",
-     "new": "\"@runtest\" {with-test & os != \"win32\"}   (or the equivalent filter on the test command)",
-     "hit": true,
-     "tokens": [
-      "field:runtest"
-     ]
-    }
-   ],
-   "health_suggestions": [],
-   "explanations": 0
-  },
-  {
-   "pr": 31181,
-   "title": "pg_query, ocaml-r, ahrocksdb: accept CI failures with newer system libraries",
-   "initial": "ab3adebc3709da97cafdc3546a50c8158b229dcd",
-   "final": "ad3dcf3f6b356fd3a926811f15408c9f1dd36e07",
-   "actual_fix": {
-    "ahrocksdb.0.2.0": [
-     "field:x-maintained"
-    ],
-    "ahrocksdb.0.2.1": [
-     "field:x-maintained"
-    ],
-    "ahrocksdb.0.2.2": [
-     "field:x-maintained"
-    ],
-    "ocaml-r.0.4.0": [
-     "field:x-maintained"
-    ],
-    "ocaml-r.0.5.0": [
-     "field:x-maintained"
-    ],
-    "pg_query.0.9.7": [
-     "field:x-maintained"
-    ]
-   },
-   "fix_in_failing_packages": {
-    "ahrocksdb.0.2.0": [
-     "field:x-maintained"
-    ],
-    "ahrocksdb.0.2.1": [
-     "field:x-maintained"
-    ],
-    "ahrocksdb.0.2.2": [
-     "field:x-maintained"
-    ],
-    "ocaml-r.0.4.0": [
-     "field:x-maintained"
-    ],
-    "ocaml-r.0.5.0": [
-     "field:x-maintained"
-    ],
-    "pg_query.0.9.7": [
-     "field:x-maintained"
-    ]
-   },
-   "suggestions": [
-    {
-     "package": "ocaml-r.0.4.0",
-     "rule": "platform-matrix",
-     "new": "x-ci-accept-failures: [\"alpine-3.24\" \"archlinux\" \"centos-10\" \"centos-9\" \"cygwin\" \"fedora-4",
-     "hit": true,
-     "tokens": [
-      "field:x-ci-accept-failures",
-      "field:x-maintained"
-     ]
-    },
-    {
-     "package": "ocaml-r.0.5.0",
-     "rule": "platform-matrix",
-     "new": "x-ci-accept-failures: [\"alpine-3.24\" \"archlinux\" \"centos-10\" \"centos-9\" \"cygwin\" \"fedora-4",
-     "hit": true,
-     "tokens": [
-      "field:x-ci-accept-failures",
-      "field:x-maintained"
-     ]
-    },
-    {
-     "package": "pg_query.0.9.7",
-     "rule": "platform-matrix",
-     "new": "x-ci-accept-failures: [\"alpine-3.24\" \"archlinux\" \"centos-10\" \"cygwin\" \"fedora-43\" \"fedora-",
-     "hit": true,
-     "tokens": [
-      "field:x-ci-accept-failures",
-      "field:x-maintained"
-     ]
-    },
-    {
-     "package": "pg_query.0.9.7",
-     "rule": "newer-c-compiler",
-     "new": "",
-     "hit": true,
-     "tokens": [
-      "field:x-maintained"
-     ]
-    },
-    {
-     "package": "ocaml-r.0.4.0",
-     "rule": "newer-c-compiler",
-     "new": "",
-     "hit": true,
-     "tokens": [
-      "field:x-maintained"
-     ]
-    },
-    {
-     "package": "ahrocksdb.0.2.0, ahrocksdb.0.2.1, ahrocksdb.0.2.2",
-     "rule": "missing-header",
-     "new": "",
-     "hit": true,
-     "tokens": [
-      "field:x-maintained"
-     ]
-    }
-   ],
-   "health_suggestions": [],
-   "explanations": 5
-  },
-  {
-   "pr": 31170,
-   "title": "[new release] k7 (0.10.0)",
-   "initial": "9f22cb71bd72b1f99ca10fd7a8f1712d0b0f5ce1",
-   "final": "9521380eabee90f254e0488ee2e824557ffb5c1c",
-   "actual_fix": {
-    "console-eio.0.9.0": [
-     "dep:matrix"
-    ]
-   },
-   "fix_in_failing_packages": {},
-   "suggestions": [
-    {
-     "package": "console-eio.0.9.0",
-     "rule": "library-api",
-     "new": "\"matrix\" {with-test & < \"0.2.0\"}   (new line in depends)",
-     "hit": true,
-     "tokens": [
-      "dep:matrix"
-     ]
-    }
-   ],
-   "health_suggestions": [],
-   "explanations": 0
   }
  ]
 }

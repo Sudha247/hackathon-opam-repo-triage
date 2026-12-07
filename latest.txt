@@ -1,4 +1,33 @@
 
+#31411 Package rfsm.2.4.0
+  author changed rfsm.2.4.0: field:available
+  HIT  [platform-matrix] rfsm.2.4.0: available: os != "win32"   (combined with any existing `available`)
+
+#31387 Extend conf-gtk3-webkit support to Centos 10, SUSE, and FreeBSD
+  author changed conf-gtk3-webkit.1: field:x-ci-accept-failures
+  miss [conf-no-depext] conf-gtk3-webkit.1: (advice) Add depexts for centos-10, centos-9 to conf-gtk3-webkit
+  HIT  [missing-system-package] conf-gtk3-webkit.1: x-ci-accept-failures: ["freebsd-15.1"]   (or correct the depext names for freebsd-15.1)
+
+#31385 [new release] conf-libmongoc (1)
+  author changed conf-libmongoc.1: dep:cygwin-mingw
+  miss [platform-matrix] conf-libmongoc.1: x-ci-accept-failures: ["cygwin"]
+
+#31382 [new release] tw (1.3.0)
+  author changed tw.1.3.0: field:x-ci-accept-failures
+  miss [platform-matrix] tw.1.3.0: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
+
+#31372 [new release] dmarc (0.0.4)
+  author changed dmarc.0.0.4: field:checksum, field:x-commit-hash
+  (no suggested change; 0 explanations)
+
+#31371 [new release] arc (0.0.5)
+  author changed arc.0.0.5: field:checksum, field:x-commit-hash
+  (no suggested change; 0 explanations)
+
+#31362 Package owebview.0.2.0
+  author changed owebview.0.2.0: dep:ocaml, field:x-ci-accept-failures
+  HIT  [stdlib] owebview.0.2.0: "ocaml" {>= "4.12"}
+
 #31352 [new package] highs (0.1.1) and conf-highs (1)
   author changed conf-highs.1: dep:cygwin-mingw, dep:msys2-mingw
   miss [missing-pkg-config] conf-highs.1: "conf-highs"   (new line in depends)
@@ -93,40 +122,8 @@
   author changed routes.0.7.0: dep:alcotest, dep:mdx, dep:ocaml, field:runtest
   (no suggested change; 1 explanations)
 
-#31200 [new release] alcobar (0.5.0)
-  author changed alcobar.0.5.0: field:checksum, field:x-commit-hash
-  (no suggested change; 2 explanations)
-
-#31187 [new release] optint (0.3.1)
-  author changed optint.0.3.1: dep:dune
-  HIT  [dune-lang] optint.0.3.1: "dune" {>= "3.17"}
-  HIT  [lower-bound] optint.0.3.1: 
-  (miss, not counted) [health-check-new] conduit.6.2.3: conflicts: [ "optint" {>= "0.3.1"} ]   (added to any existing `conflicts`)
-
-#31184 [new release] camlid (0.3)
-  author changed camlid.0.3: field:runtest
-  HIT  [platform-matrix] camlid.0.3: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
-
-#31181 pg_query, ocaml-r, ahrocksdb: accept CI failures with newer system lib
-  author changed ahrocksdb.0.2.0: field:x-maintained
-  author changed ahrocksdb.0.2.1: field:x-maintained
-  author changed ahrocksdb.0.2.2: field:x-maintained
-  author changed ocaml-r.0.4.0: field:x-maintained
-  author changed ocaml-r.0.5.0: field:x-maintained
-  author changed pg_query.0.9.7: field:x-maintained
-  HIT  [platform-matrix] ocaml-r.0.4.0: x-ci-accept-failures: ["alpine-3.24" "archlinux" "centos-10" "centos-9" "cygwin" "fedora-4
-  HIT  [platform-matrix] ocaml-r.0.5.0: x-ci-accept-failures: ["alpine-3.24" "archlinux" "centos-10" "centos-9" "cygwin" "fedora-4
-  HIT  [platform-matrix] pg_query.0.9.7: x-ci-accept-failures: ["alpine-3.24" "archlinux" "centos-10" "cygwin" "fedora-43" "fedora-
-  HIT  [newer-c-compiler] pg_query.0.9.7: 
-  HIT  [newer-c-compiler] ocaml-r.0.4.0: 
-  HIT  [missing-header] ahrocksdb.0.2.0, ahrocksdb.0.2.1, ahrocksdb.0.2.2: 
-
-#31170 [new release] k7 (0.10.0)
-  author changed console-eio.0.9.0: dep:matrix
-  HIT  [library-api] console-eio.0.9.0: "matrix" {with-test & < "0.2.0"}   (new line in depends)
-
-PRs evaluated: 25
-suggested changes to the PR's own files: 27, matching the author's fix: 20 (74%)
-author's changes in packages that failed (dependency/field per package): 27, anticipated: 17 (62%)
-packages that failed and got a new upstream archive (not counted above): 8
-suggestions from today's opam-health-check (not counted above): 3, matching the author's fix: 0
+PRs evaluated: 27
+suggested changes to the PR's own files: 23, matching the author's fix: 13 (56%)
+author's changes in packages that failed (dependency/field per package): 25, anticipated: 12 (48%)
+packages that failed and got a new upstream archive (not counted above): 9
+suggestions from today's opam-health-check (not counted above): 2, matching the author's fix: 0
