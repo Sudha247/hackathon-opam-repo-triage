@@ -1,4 +1,30 @@
 
+#31497 [new release] caravan (0.0.1)
+  author changed caravan.0.0.1: dep:cmdliner, dep:conf-which, dep:ocaml, field:run-test, field:x-ci-accept-failures
+  HIT  [stdlib] caravan.0.0.1: "ocaml" {>= "5.1"}
+  HIT  [missing-tool] caravan.0.0.1: "conf-which" {build}   (new line in depends)
+  HIT  [lower-bound] caravan.0.0.1: 
+
+#31485 support for clang-23 in conf-libclang
+  author changed conf-libclang.23: field:synopsis
+  miss [missing-system-package] conf-libclang.23: x-ci-accept-failures: ["debian-13"]   (or correct the depext names for debian-13)
+  miss [platform-matrix] conf-libclang.22: x-ci-accept-failures: ["centos-10" "centos-9" "cygwin" "debian-unstable" "fedora-45" "msys
+
+#31480 [new release] elpi, ppx_elpi, elpi-lsp and elpi-json (4.1.2)
+  author changed elpi.4.1.2: field:runtest
+  HIT  [platform-matrix] elpi.4.1.2: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
+
+#31476 [new release] dream (4 packages) (1.0.1)
+  author changed dream-httpaf.1.0.1: dep:dune
+  author changed dream-mirage.1.0.1: dep:dune
+  author changed dream-pure.1.0.1: dep:dune
+  author changed dream.1.0.1: dep:dune
+  HIT  [dune-lang] dream-pure.1.0.1: "dune" {>= "3.8"}
+
+#31452 5 packages from anentropic/ocaml-spectrum at 1.0.0.alpha3
+  author changed spectrum_tools.1.0.0.alpha3: field:runtest
+  HIT  [platform-matrix] spectrum_tools.1.0.0.alpha3: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
+
 #31449 [new release] quartz (4.4.4.4)
   author changed quartz.4.4.4.4: dep:logs, dep:lwt, dep:re, dep:uucp, dep:uutf, dep:yojson, field:checksum, field:conflicts, field:patches, field:src
   (no suggested change; 1 explanations)
@@ -58,6 +84,10 @@
   (miss, not counted) [health-check-new] catala-lsp.1.3.2: conflicts: [ "otoml" {>= "2.0.0"} ]   (added to any existing `conflicts`)
   (hit, not counted) [health-check-new] catala.1.3.2: "otoml" {>= "1.0" & < "2.0.0"}
 
+#31403 Package a2a-client.0.4.0
+  author changed a2a-client.0.4.0: dep:eio
+  miss [lower-bound] a2a-client.0.4.0: 
+
 #31395 2 packages from melange-community/jsonkit at 2.0.0
   author changed jsonkit-melange.2.0.0: dep:conf-awk
   (no suggested change; 0 explanations)
@@ -115,45 +145,8 @@
   author changed colibrilib.0.7.1: field:checksum
   (no suggested change; 1 explanations)
 
-#31307 [new release] merge-fmt (0.5.1)
-  author changed merge-fmt.0.5.1: field:runtest
-  miss [platform-matrix] merge-fmt.0.5.1: x-ci-accept-failures: ["cygwin"]
-
-#31293 [new release] eio-chaos, eio-fs and eio-net (0.1.0)
-  author changed eio-chaos.0.1.0: field:checksum, field:x-commit-hash
-  author changed eio-fs.0.1.0: field:checksum, field:x-commit-hash
-  author changed eio-net.0.1.0: field:checksum, field:x-commit-hash
-  (no suggested change; 5 explanations)
-
-#31292 package elpi-json
-  author changed elpi-json.4.1.1: field:runtest
-  HIT  [test-needs-other-package] elpi-json.4.1.1: (advice) Run only elpi-json's tests: give the test command its directories, as in `["dune"
-
-#31286 Package querty.0.1.0
-  author changed querty.0.1.0: dep:ocaml
-  HIT  [compiler-matrix] querty.0.1.0: "ocaml" {>= "5.5"}
-
-#31274 [new release] owl (3 packages) (1.3)
-  author changed owl-top.1.3: field:available
-  author changed owl.1.3: field:available, field:conflicts
-  HIT  [compiler-option] owl.1.3: conflicts: ["ocaml-option-no-flat-float-array"]
-  HIT  [platform-matrix] owl.1.3: (advice) Add the missing depext for cygwin/msys2 to owl.1.3, or exclude Windows there (`x-
-  HIT  [platform-matrix] owl.1.3: available: os != "win32"   (combined with any existing `available`)
-
-#31273 [new release] elpi, ppx_elpi and elpi-lsp (4.1.1)
-  author changed elpi.4.1.1: field:runtest
-  HIT  [platform-matrix] elpi.4.1.1: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
-
-#31269 [new release] rhema (0.2.0)
-  author changed rhema.0.2.0: field:runtest
-  HIT  [platform-matrix] rhema.0.2.0: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
-
-#31268 [new release] lwt.6.1.3
-  author changed lwt.6.1.3: dep:ppx_devtools-optcomp, field:checksum
-  (no suggested change; 6 explanations)
-
-PRs evaluated: 30
-suggested changes to the PR's own files: 28, matching the author's fix: 10 (35%)
-author's changes in packages that failed (dependency/field per package): 28, anticipated: 9 (32%)
-packages that failed and got a new upstream archive (not counted above): 10
+PRs evaluated: 28
+suggested changes to the PR's own files: 29, matching the author's fix: 9 (31%)
+author's changes in packages that failed (dependency/field per package): 32, anticipated: 9 (28%)
+packages that failed and got a new upstream archive (not counted above): 8
 suggestions from today's opam-health-check (not counted above): 3, matching the author's fix: 2
