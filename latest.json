@@ -1,15 +1,116 @@
 {
  "totals": {
   "scoring": 4,
-  "scored": 29,
-  "hit": 9,
-  "fix_tokens": 32,
-  "fix_covered": 9,
+  "scored": 26,
+  "hit": 10,
+  "fix_tokens": 27,
+  "fix_covered": 10,
   "new_archive": 8,
-  "health_scored": 3,
+  "health_scored": 4,
   "health_hit": 2
  },
  "prs": [
+  {
+   "pr": 31556,
+   "title": "Package mm.0.8.8",
+   "initial": "f00beadf2c208c957f7fa0bc6af0924d4d9c2c6e",
+   "final": "1679a16a13ad54fe2f189bd843616de12729a30b",
+   "actual_fix": {
+    "mm.0.8.8": [
+     "dep:conf-linux-libc-dev",
+     "field:checksum",
+     "field:depexts"
+    ]
+   },
+   "fix_in_failing_packages": {},
+   "suggestions": [],
+   "health_suggestions": [],
+   "explanations": 1
+  },
+  {
+   "pr": 31552,
+   "title": "Package lame.0.3.8",
+   "initial": "613aa61c9ee411fde9477d3bdc9d8bd6f623fbf6",
+   "final": "6b8998e12f75170e5aa3cfcd95918b0b25ad7091",
+   "actual_fix": {
+    "conf-lame.1": [
+     "field:available"
+    ]
+   },
+   "fix_in_failing_packages": {
+    "conf-lame.1": [
+     "field:available"
+    ]
+   },
+   "suggestions": [
+    {
+     "package": "conf-lame.1",
+     "rule": "missing-system-package",
+     "new": "x-ci-accept-failures: [\"fedora-44\"]   (or correct the depext names for fedora-44)",
+     "hit": false,
+     "tokens": [
+      "field:x-ci-accept-failures"
+     ]
+    }
+   ],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
+   "pr": 31530,
+   "title": "[new release] odoc (5 packages) (3.3.0)",
+   "initial": "f09ac23665a34ea8a0ebef914dd06d03873e5821",
+   "final": "3e49482867acd0dedc5e735340a31d883b63b0cc",
+   "actual_fix": {
+    "odoc.3.3.0": [
+     "field:runtest"
+    ],
+    "sherlodoc.3.3.0": [
+     "field:runtest"
+    ]
+   },
+   "fix_in_failing_packages": {
+    "odoc.3.3.0": [
+     "field:runtest"
+    ],
+    "sherlodoc.3.3.0": [
+     "field:runtest"
+    ]
+   },
+   "suggestions": [
+    {
+     "package": "odoc.3.3.0",
+     "rule": "platform-matrix",
+     "new": "\"@runtest\" {with-test & os != \"win32\"}   (or the equivalent filter on the test command)",
+     "hit": true,
+     "tokens": [
+      "field:runtest"
+     ]
+    },
+    {
+     "package": "sherlodoc.3.3.0",
+     "rule": "platform-matrix",
+     "new": "\"@runtest\" {with-test & os != \"win32\"}   (or the equivalent filter on the test command)",
+     "hit": true,
+     "tokens": [
+      "field:runtest"
+     ]
+    }
+   ],
+   "health_suggestions": [
+    {
+     "package": "ostap.0.6.1",
+     "rule": "health-check-new",
+     "new": "conflicts: [ \"odoc-parser\" {>= \"3.3.0\"} ]   (added to any existing `conflicts`)",
+     "hit": false,
+     "tokens": [
+      "dep:odoc-parser",
+      "field:conflicts"
+     ]
+    }
+   ],
+   "explanations": 3
+  },
   {
    "pr": 31497,
    "title": "[new release] caravan (0.0.1)",
@@ -705,6 +806,21 @@
    "explanations": 0
   },
   {
+   "pr": 31375,
+   "title": "Package cudajit.0.9.0",
+   "initial": "5fc881a6d975d959d4b61ec0e213f17d4e80fc96",
+   "final": "c7984f29efbc3b69342aefe381896c73cb0a75e9",
+   "actual_fix": {
+    "cudajit.0.9.0": [
+     "field:checksum"
+    ]
+   },
+   "fix_in_failing_packages": {},
+   "suggestions": [],
+   "health_suggestions": [],
+   "explanations": 0
+  },
+  {
    "pr": 31372,
    "title": "[new release] dmarc (0.0.4)",
    "initial": "4e533ab67a4cb30bb184a101a908828db01a6876",
@@ -735,207 +851,6 @@
    "suggestions": [],
    "health_suggestions": [],
    "explanations": 0
-  },
-  {
-   "pr": 31362,
-   "title": "Package owebview.0.2.0",
-   "initial": "007930601472353f224c34f2a3d01ee3d2947251",
-   "final": "0cb70200475db27081b4dcdaeb6138890568d2b7",
-   "actual_fix": {
-    "owebview.0.2.0": [
-     "dep:ocaml",
-     "field:x-ci-accept-failures"
-    ]
-   },
-   "fix_in_failing_packages": {
-    "owebview.0.2.0": [
-     "dep:ocaml",
-     "field:x-ci-accept-failures"
-    ]
-   },
-   "suggestions": [
-    {
-     "package": "owebview.0.2.0",
-     "rule": "stdlib",
-     "new": "\"ocaml\" {>= \"4.12\"}",
-     "hit": true,
-     "tokens": [
-      "dep:ocaml"
-     ]
-    }
-   ],
-   "health_suggestions": [],
-   "explanations": 0
-  },
-  {
-   "pr": 31352,
-   "title": "[new package] highs (0.1.1) and conf-highs (1)",
-   "initial": "26e215b0a55c5c1fc2c5e7b2c4b24dcf54f70f4d",
-   "final": "ba4346148e0e44a5775ae3ba02b47c5ecff52e84",
-   "actual_fix": {
-    "conf-highs.1": [
-     "dep:cygwin-mingw",
-     "dep:msys2-mingw"
-    ]
-   },
-   "fix_in_failing_packages": {
-    "conf-highs.1": [
-     "dep:cygwin-mingw",
-     "dep:msys2-mingw"
-    ]
-   },
-   "suggestions": [
-    {
-     "package": "conf-highs.1",
-     "rule": "missing-pkg-config",
-     "new": "\"conf-highs\"   (new line in depends)",
-     "hit": false,
-     "tokens": [
-      "dep:conf-highs"
-     ]
-    },
-    {
-     "package": "conf-highs.1",
-     "rule": "platform-matrix",
-     "new": "available: os != \"win32\"   (combined with any existing `available`)",
-     "hit": false,
-     "tokens": [
-      "field:available"
-     ]
-    },
-    {
-     "package": "conf-highs.1",
-     "rule": "platform-matrix",
-     "new": "(advice) On Windows, conf-pkg-config provides `pkgconf`, and no `pkg-config` on cygwin (a ",
-     "hit": false,
-     "tokens": [
-      "field:available",
-      "field:x-ci-accept-failures"
-     ]
-    }
-   ],
-   "health_suggestions": [],
-   "explanations": 0
-  },
-  {
-   "pr": 31347,
-   "title": "[new release] sel (0.10.0)",
-   "initial": "9c9b98c77a849beaf8ecb2aa3caedaf2a5ea4150",
-   "final": "728926b01a6321a1bdc53eb353d768ae5f7d2264",
-   "actual_fix": {
-    "sel.0.10.0": [
-     "field:checksum"
-    ]
-   },
-   "fix_in_failing_packages": {},
-   "suggestions": [],
-   "health_suggestions": [],
-   "explanations": 4
-  },
-  {
-   "pr": 31334,
-   "title": "Package menhir-lsp.0.6.1",
-   "initial": "6945933a6b8344dba4a6d166e154c0594bd1abde",
-   "final": "77db6efd8aad1e7b418acc2124519acc42bbc56c",
-   "actual_fix": {
-    "menhir-lsp.0.6.1": [
-     "dep:menhir",
-     "dep:menhirLib",
-     "dep:menhirSdk"
-    ]
-   },
-   "fix_in_failing_packages": {
-    "menhir-lsp.0.6.1": [
-     "dep:menhir",
-     "dep:menhirLib",
-     "dep:menhirSdk"
-    ]
-   },
-   "suggestions": [
-    {
-     "package": "menhir-lsp.0.6.1",
-     "rule": "lower-bound",
-     "new": "",
-     "hit": false,
-     "tokens": [
-      "dep:cmarkit",
-      "dep:containers",
-      "dep:dune",
-      "dep:dune-build-info",
-      "dep:linol"
-     ]
-    }
-   ],
-   "health_suggestions": [],
-   "explanations": 0
-  },
-  {
-   "pr": 31326,
-   "title": "[new release] parseff (0.6.0)",
-   "initial": "68125279ac22e464371945e8c80a8d648b27ac4b",
-   "final": "c97ccfb25f39220c9e1847a6b5059b03a14a6f39",
-   "actual_fix": {
-    "parseff.0.6.0": [
-     "field:checksum",
-     "field:x-commit-hash"
-    ]
-   },
-   "fix_in_failing_packages": {},
-   "suggestions": [],
-   "health_suggestions": [],
-   "explanations": 0
-  },
-  {
-   "pr": 31321,
-   "title": "[new release] ocsigen-dune-rules (1.0.0)",
-   "initial": "98d4e4db4f3553f0de147418c111dcbebedc7d40",
-   "final": "3748912f54206df1b45a7f31f230fca5ee6e9de4",
-   "actual_fix": {
-    "ocsigen-dune-rules.1.0.0": [
-     "dep:dune"
-    ]
-   },
-   "fix_in_failing_packages": {
-    "ocsigen-dune-rules.1.0.0": [
-     "dep:dune"
-    ]
-   },
-   "suggestions": [
-    {
-     "package": "ocsigen-dune-rules.1.0.0",
-     "rule": "platform-matrix",
-     "new": "x-ci-accept-failures: [\"centos-10\" \"centos-9\" \"debian-12\" \"opensuse-16.0\" \"ubuntu-22.04\" \"",
-     "hit": false,
-     "tokens": [
-      "field:x-ci-accept-failures"
-     ]
-    }
-   ],
-   "health_suggestions": [],
-   "explanations": 0
-  },
-  {
-   "pr": 31319,
-   "title": "[new release] colibri2, colibrilib and colibrics (0.7.1)",
-   "initial": "e9d8867859243bdf4e0f8d056c4aaa5a12703f1a",
-   "final": "f70e25833c3c00361149c63cdedf796e8c3d1668",
-   "actual_fix": {
-    "colibri2.0.7.1": [
-     "dep:dune",
-     "field:checksum"
-    ],
-    "colibrics.0.7.1": [
-     "dep:dune",
-     "field:checksum"
-    ],
-    "colibrilib.0.7.1": [
-     "field:checksum"
-    ]
-   },
-   "fix_in_failing_packages": {},
-   "suggestions": [],
-   "health_suggestions": [],
-   "explanations": 1
   }
  ]
 }

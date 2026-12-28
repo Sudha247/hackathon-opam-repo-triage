@@ -1,4 +1,19 @@
 
+#31556 Package mm.0.8.8
+  author changed mm.0.8.8: dep:conf-linux-libc-dev, field:checksum, field:depexts
+  (no suggested change; 1 explanations)
+
+#31552 Package lame.0.3.8
+  author changed conf-lame.1: field:available
+  miss [missing-system-package] conf-lame.1: x-ci-accept-failures: ["fedora-44"]   (or correct the depext names for fedora-44)
+
+#31530 [new release] odoc (5 packages) (3.3.0)
+  author changed odoc.3.3.0: field:runtest
+  author changed sherlodoc.3.3.0: field:runtest
+  HIT  [platform-matrix] odoc.3.3.0: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
+  HIT  [platform-matrix] sherlodoc.3.3.0: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
+  (miss, not counted) [health-check-new] ostap.0.6.1: conflicts: [ "odoc-parser" {>= "3.3.0"} ]   (added to any existing `conflicts`)
+
 #31497 [new release] caravan (0.0.1)
   author changed caravan.0.0.1: dep:cmdliner, dep:conf-which, dep:ocaml, field:run-test, field:x-ci-accept-failures
   HIT  [stdlib] caravan.0.0.1: "ocaml" {>= "5.1"}
@@ -105,6 +120,10 @@
   author changed tw.1.3.0: field:x-ci-accept-failures
   miss [platform-matrix] tw.1.3.0: "@runtest" {with-test & os != "win32"}   (or the equivalent filter on the test command)
 
+#31375 Package cudajit.0.9.0
+  author changed cudajit.0.9.0: field:checksum
+  (no suggested change; 0 explanations)
+
 #31372 [new release] dmarc (0.0.4)
   author changed dmarc.0.0.4: field:checksum, field:x-commit-hash
   (no suggested change; 0 explanations)
@@ -113,40 +132,8 @@
   author changed arc.0.0.5: field:checksum, field:x-commit-hash
   (no suggested change; 0 explanations)
 
-#31362 Package owebview.0.2.0
-  author changed owebview.0.2.0: dep:ocaml, field:x-ci-accept-failures
-  HIT  [stdlib] owebview.0.2.0: "ocaml" {>= "4.12"}
-
-#31352 [new package] highs (0.1.1) and conf-highs (1)
-  author changed conf-highs.1: dep:cygwin-mingw, dep:msys2-mingw
-  miss [missing-pkg-config] conf-highs.1: "conf-highs"   (new line in depends)
-  miss [platform-matrix] conf-highs.1: available: os != "win32"   (combined with any existing `available`)
-  miss [platform-matrix] conf-highs.1: (advice) On Windows, conf-pkg-config provides `pkgconf`, and no `pkg-config` on cygwin (a 
-
-#31347 [new release] sel (0.10.0)
-  author changed sel.0.10.0: field:checksum
-  (no suggested change; 4 explanations)
-
-#31334 Package menhir-lsp.0.6.1
-  author changed menhir-lsp.0.6.1: dep:menhir, dep:menhirLib, dep:menhirSdk
-  miss [lower-bound] menhir-lsp.0.6.1: 
-
-#31326 [new release] parseff (0.6.0)
-  author changed parseff.0.6.0: field:checksum, field:x-commit-hash
-  (no suggested change; 0 explanations)
-
-#31321 [new release] ocsigen-dune-rules (1.0.0)
-  author changed ocsigen-dune-rules.1.0.0: dep:dune
-  miss [platform-matrix] ocsigen-dune-rules.1.0.0: x-ci-accept-failures: ["centos-10" "centos-9" "debian-12" "opensuse-16.0" "ubuntu-22.04" "
-
-#31319 [new release] colibri2, colibrilib and colibrics (0.7.1)
-  author changed colibri2.0.7.1: dep:dune, field:checksum
-  author changed colibrics.0.7.1: dep:dune, field:checksum
-  author changed colibrilib.0.7.1: field:checksum
-  (no suggested change; 1 explanations)
-
-PRs evaluated: 28
-suggested changes to the PR's own files: 29, matching the author's fix: 9 (31%)
-author's changes in packages that failed (dependency/field per package): 32, anticipated: 9 (28%)
+PRs evaluated: 25
+suggested changes to the PR's own files: 26, matching the author's fix: 10 (38%)
+author's changes in packages that failed (dependency/field per package): 27, anticipated: 10 (37%)
 packages that failed and got a new upstream archive (not counted above): 8
-suggestions from today's opam-health-check (not counted above): 3, matching the author's fix: 2
+suggestions from today's opam-health-check (not counted above): 4, matching the author's fix: 2
